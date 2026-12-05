@@ -774,7 +774,7 @@ export default function App() {
                 ) : (
                   <>
                     <Play className="w-4 h-4 fill-current" aria-hidden="true" />
-                    <span>Generate Audio Story</span>
+                    <span>{outputFormat === 'video' ? 'Create Video Story' : 'Generate Audio Story'}</span>
                   </>
                 )}
               </button>
