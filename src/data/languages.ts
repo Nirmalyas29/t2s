@@ -1,0 +1,55 @@
+import type { LanguageOption, ProcessingMode } from '../types/studio';
+
+export const DEFAULT_SOURCE_LANG = 'sa';
+export const DEFAULT_TARGET_LANG = 'hi';
+export const DEFAULT_VOICE = 'Amit';
+export const DEFAULT_BGM_DB = -24;
+export const DEFAULT_PREVIEW_MODE = true;
+export const DEFAULT_MODE: ProcessingMode = 'translate';
+
+export const LANGUAGES: readonly LanguageOption[] = [
+  { code: 'hi', name: 'Hindi', nativeName: 'हिन्दी', voices: ['Amit', 'Kavya', 'Suhani'] },
+  { code: 'sa', name: 'Sanskrit', nativeName: 'संस्कृतम्', voices: ['Aryaman', 'Bharati'] },
+  { code: 'bn', name: 'Bengali', nativeName: 'বাংলা', voices: ['Sourav', 'Ishita'] },
+  { code: 'as', name: 'Assamese', nativeName: 'অসমীয়া', voices: ['Ankur', 'Prastuti'] },
+  { code: 'brx', name: 'Bodo', nativeName: "बर'", voices: ['Sansuma', 'Gwrbw'] },
+  { code: 'doi', name: 'Dogri', nativeName: 'डोगरी', voices: ['Sham', 'Preeti'] },
+  { code: 'gu', name: 'Gujarati', nativeName: 'ગુજરાતી', voices: ['Parth', 'Dhara'] },
+  { code: 'kn', name: 'Kannada', nativeName: 'ಕನ್ನಡ', voices: ['Adarsh', 'Deepika'] },
+  { code: 'ks', name: 'Kashmiri', nativeName: 'کٲشُر', voices: ['Ishfaq', 'Zoon'] },
+  { code: 'kok', name: 'Konkani', nativeName: 'कोंकणी', voices: ['Sandeep', 'Anjali'] },
+  { code: 'mai', name: 'Maithili', nativeName: 'मैथिली', voices: ['Madhukar', 'Vaidehi'] },
+  { code: 'ml', name: 'Malayalam', nativeName: 'മലയാളം', voices: ['Kiran', 'Lakshmi'] },
+  { code: 'mni', name: 'Manipuri', nativeName: 'মৈতৈলোন্', voices: ['Chaoba', 'Thoibi'] },
+  { code: 'mr', name: 'Marathi', nativeName: 'मराठी', voices: ['Chinmay', 'Anagha'] },
+  { code: 'ne', name: 'Nepali', nativeName: 'नेपाली', voices: ['Sagar', 'Srijana'] },
+  { code: 'or', name: 'Odia', nativeName: 'ଓଡ଼ିଆ', voices: ['Akash', 'Itishree'] },
+  { code: 'pa', name: 'Punjabi', nativeName: 'ਪੰਜਾਬੀ', voices: ['Manpreet', 'Kaur'] },
+  { code: 'sat', name: 'Santali', nativeName: 'ᱥᱟᱱᱛᱟᱲᱤ', voices: ['Sibu', 'Phulmani'] },
+  { code: 'sd', name: 'Sindhi', nativeName: 'सिंधी', voices: ['Rano', 'Moomal'] },
+  { code: 'ta', name: 'Tamil', nativeName: 'தமிழ்', voices: ['Arun', 'Anitha'] },
+  { code: 'te', name: 'Telugu', nativeName: 'తెలుగు', voices: ['Vamsi', 'Sravani'] },
+  { code: 'ur', name: 'Urdu', nativeName: 'اردو', voices: ['Zaid', 'Saba'] },
+  { code: 'en', name: 'English', voices: ['Amit', 'Kavya'] },
+] as const;
+
+export const PROCESSING_MODES: readonly { value: ProcessingMode; label: string }[] = [
+  { value: 'already_translated', label: 'Already Translated — Narrate Only' },
+  { value: 'translate', label: 'Translate & Narrate' },
+] as const;
+
+export function getLanguageByCode(code: string): LanguageOption {
+  return LANGUAGES.find((lang) => lang.code === code) ?? LANGUAGES[0];
+}
+
+export function formatLanguageLabel(lang: LanguageOption): string {
+  if (lang.nativeName) {
+    return `${lang.name} (${lang.nativeName}) [${lang.code}]`;
+  }
+  return `${lang.name} [${lang.code}]`;
+}
+
+export function formatLanguageShort(code: string): string {
+  const lang = getLanguageByCode(code);
+  return lang.nativeName ? `${lang.name} (${lang.nativeName})` : lang.name;
+}
