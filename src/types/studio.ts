@@ -3,16 +3,25 @@ export type ProcessingMode = 'already_translated' | 'translate';
 export type OutputFormat = 'audio' | 'video';
 
 export type VisualStyle =
-  | 'Cinematic Devotional'
-  | 'Realistic Photography'
-  | 'Watercolor Illustration'
-  | 'Minimalist Modern';
+  | '2D Indian Cartoon'
+  | 'Vibrant Comic Strip'
+  | 'Playful Flat Vector'
+  | 'Warm Storybook 2D'
+  | 'Mythological 2D Art';
+
+export type ReelTone =
+  | 'comedy'
+  | 'solo'
+  | 'motivational'
+  | 'sales'
+  | 'devotional';
 
 export type JobStatusValue =
   | 'queued'
   | 'extracting'
   | 'processing'
   | 'mixing'
+  | 'rendering_video'
   | 'completed'
   | 'failed';
 
@@ -34,6 +43,7 @@ export interface CreateJobPayload {
   preview: boolean;
   outputFormat: OutputFormat;
   visualStyle: VisualStyle;
+  reelTone: ReelTone;
   passcode: string;
 }
 

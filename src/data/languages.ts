@@ -1,4 +1,4 @@
-import type { LanguageOption, OutputFormat, ProcessingMode, VisualStyle } from '../types/studio';
+import type { LanguageOption, OutputFormat, ProcessingMode, ReelTone, VisualStyle } from '../types/studio';
 
 export const DEFAULT_SOURCE_LANG = 'sa';
 export const DEFAULT_TARGET_LANG = 'hi';
@@ -7,13 +7,24 @@ export const DEFAULT_BGM_DB = -24;
 export const DEFAULT_PREVIEW_MODE = true;
 export const DEFAULT_MODE: ProcessingMode = 'translate';
 export const DEFAULT_OUTPUT_FORMAT: OutputFormat = 'audio';
-export const DEFAULT_VISUAL_STYLE: VisualStyle = 'Cinematic Devotional';
+export const DEFAULT_VISUAL_STYLE: VisualStyle = '2D Indian Cartoon';
 
 export const VISUAL_STYLES: readonly VisualStyle[] = [
-  'Cinematic Devotional',
-  'Realistic Photography',
-  'Watercolor Illustration',
-  'Minimalist Modern',
+  '2D Indian Cartoon',
+  'Vibrant Comic Strip',
+  'Playful Flat Vector',
+  'Warm Storybook 2D',
+  'Mythological 2D Art',
+] as const;
+
+export const DEFAULT_REEL_TONE: ReelTone = 'comedy';
+
+export const REEL_TONES: readonly { value: ReelTone; label: string }[] = [
+  { value: 'comedy', label: 'Comedy / Skit (Snappy & Witty)' },
+  { value: 'solo', label: 'Solo Storytelling (Warm & Relatable)' },
+  { value: 'motivational', label: 'Motivational (Bold & Inspiring)' },
+  { value: 'sales', label: 'Sales / Promo (Crisp & High-Energy)' },
+  { value: 'devotional', label: 'Devotional (Calm & Serene)' },
 ] as const;
 
 export const LANGUAGES: readonly LanguageOption[] = [

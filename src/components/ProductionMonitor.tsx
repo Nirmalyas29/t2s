@@ -55,6 +55,11 @@ const PIPELINE_STAGES: readonly StageDescriptor[] = [
   { key: 'extracting', label: 'Extracting', detail: 'Parsing book chapters and text chunks' },
   { key: 'processing', label: 'Processing', detail: 'Translating & synthesizing narrator voice' },
   { key: 'mixing', label: 'Mixing', detail: 'Ducking and mastering BGM audio bed' },
+  {
+    key: 'rendering_video',
+    label: 'Rendering Video',
+    detail: 'Rendering Video — Animating 2D scenes & transitions',
+  },
   { key: 'completed', label: 'Completed', detail: 'Output file ready for playback and download' },
 ];
 
@@ -63,7 +68,8 @@ const STAGE_ORDER: Record<JobStatusValue, number> = {
   extracting: 1,
   processing: 2,
   mixing: 3,
-  completed: 4,
+  rendering_video: 4,
+  completed: 5,
   failed: -1,
 };
 
@@ -91,6 +97,12 @@ const STATUS_META: Record<
   },
   mixing: {
     label: 'Mixing',
+    textColor: 'text-[#F0AD54]',
+    bgColor: 'bg-[#E59A3C]/12',
+    borderColor: 'border-[#E59A3C]/30',
+  },
+  rendering_video: {
+    label: 'Rendering Video',
     textColor: 'text-[#F0AD54]',
     bgColor: 'bg-[#E59A3C]/12',
     borderColor: 'border-[#E59A3C]/30',

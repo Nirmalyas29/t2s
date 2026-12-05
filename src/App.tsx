@@ -17,12 +17,14 @@ import {
   DEFAULT_MODE,
   DEFAULT_OUTPUT_FORMAT,
   DEFAULT_PREVIEW_MODE,
+  DEFAULT_REEL_TONE,
   DEFAULT_SOURCE_LANG,
   DEFAULT_TARGET_LANG,
   DEFAULT_VISUAL_STYLE,
   DEFAULT_VOICE,
   LANGUAGES,
   PROCESSING_MODES,
+  REEL_TONES,
   VISUAL_STYLES,
   formatLanguageLabel,
   getLanguageByCode,
@@ -32,6 +34,7 @@ import type {
   JobStatusResponse,
   OutputFormat,
   ProcessingMode,
+  ReelTone,
   VisualStyle,
 } from './types/studio';
 import {
@@ -73,6 +76,7 @@ export default function App() {
   const [preview, setPreview] = useState<boolean>(DEFAULT_PREVIEW_MODE);
   const [outputFormat, setOutputFormat] = useState<OutputFormat>(DEFAULT_OUTPUT_FORMAT);
   const [visualStyle, setVisualStyle] = useState<VisualStyle>(DEFAULT_VISUAL_STYLE);
+  const [reelTone, setReelTone] = useState<ReelTone>(DEFAULT_REEL_TONE);
   const [formValidationError, setFormValidationError] = useState<string | null>(null);
 
   // Job & polling state
@@ -235,6 +239,7 @@ export default function App() {
         preview,
         outputFormat,
         visualStyle,
+        reelTone,
         passcode,
       });
 
@@ -484,6 +489,34 @@ export default function App() {
                       className="w-full h-11 pl-3.5 pr-10 rounded-lg bg-[#18181F] border border-white/[0.1] text-sm text-[#F4F4F6] appearance-none focus:outline-none focus:border-[#E59A3C] focus:ring-1 focus:ring-[#E59A3C] disabled:opacity-50 transition-colors"
                     >
                       {PROCESSING_MODES.map((item) => (
+                        <option key={item.value} value={item.value}>
+                          {item.label}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown
+                      className="w-4 h-4 text-[#8E8E9B] pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2"
+                      aria-hidden="true"
+                    />
+                  </div>
+                </div>
+
+                {/* Reel Tone / Style */}
+                <div className="sm:col-span-2">
+                  <label
+                    htmlFor="reel-tone"
+                    className="block text-sm font-medium text-[#D4D4DC] mb-2"
+                  >
+                    Reel Tone &amp; Voice Delivery
+                  </label>
+                  <div className="relative">
+                    <select
+                      id="reel-tone"
+                      value={reelTone}
+                      onChange={(e) => setReelTone(e.target.value as ReelTone)}
+                      className="w-full h-11 pl-3.5 pr-10 rounded-lg bg-[#18181F] border border-white/[0.1] text-sm text-[#F4F4F6] appearance-none focus:outline-none focus:border-[#E59A3C] focus:ring-1 focus:ring-[#E59A3C] disabled:opacity-50 transition-colors"
+                    >
+                      {REEL_TONES.map((item) => (
                         <option key={item.value} value={item.value}>
                           {item.label}
                         </option>

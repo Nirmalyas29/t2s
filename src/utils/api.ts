@@ -7,6 +7,7 @@ import type {
 } from '../types/studio';
 
 const API_URL_STORAGE_KEY = 'indic_audiostory_api_url';
+const DEFAULT_API_URL = 'https://txttosph.onrender.com';
 
 export class StudioApiError extends Error {
   readonly status?: number;
@@ -26,7 +27,7 @@ export function normalizeApiUrl(rawUrl: string): string {
 
 export function getEnvDefaultApiUrl(): string {
   const envUrl = typeof import.meta.env.VITE_API_URL === 'string' ? import.meta.env.VITE_API_URL : '';
-  return normalizeApiUrl(envUrl);
+  return normalizeApiUrl(envUrl || DEFAULT_API_URL);
 }
 
 export function loadSavedApiUrl(): { url: string; isOverridden: boolean } {
@@ -114,6 +115,7 @@ export async function createAudioStoryJob(
   formData.append('preview', String(payload.preview));
   formData.append('output_format', payload.outputFormat);
   formData.append('visual_style', payload.visualStyle);
+  formData.append('reel_tone', payload.reelTone);
 
   let response: Response;
   try {
@@ -160,6 +162,7 @@ const VALID_STATUSES: ReadonlySet<JobStatusValue> = new Set([
   'extracting',
   'processing',
   'mixing',
+  'rendering_video',
   'completed',
   'failed',
 ]);
