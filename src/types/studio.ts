@@ -58,6 +58,10 @@ export interface JobStatusResponse {
   current: number;
   total: number;
   error?: string;
+  /** True once the backend has written the Hinglish .srt captions (GET /api/download-srt/{job_id}). */
+  hasSrt?: boolean;
+  /** Sound-effect cues the backend placed in the mix, e.g. ["laugh", "vine_boom"]. */
+  sfxUsed?: string[];
 }
 
 export interface ActiveJobMeta {

@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Download,
   Film,
+  FileText,
   Headphones,
   Loader2,
   RefreshCw,
@@ -20,7 +21,7 @@ import type {
   VisualStyle,
 } from '../types/studio';
 import { REEL_TONE_DETAILS, formatLanguageShort } from '../data/languages';
-import { buildOutputFilename, getDownloadUrl } from '../utils/api';
+import { buildOutputFilename, buildSrtFilename, getDownloadUrl, getSrtDownloadUrl } from '../utils/api';
 
 interface ProductionMonitorProps {
   isSubmitting: boolean;
@@ -184,6 +185,29 @@ export function ProductionMonitor({
         activeJob.outputFormat
       )
     : 'audiostory.mp3';
+
+  const srtUrl = activeJob ? getSrtDownloadUrl(activeJob.apiBaseUrl, activeJob.jobId) : '';
+  const srtFilename = activeJob ? buildSrtFilename(activeJob.bookName, activeJob.targetLang) : 'captions.srt';
+  const showSrtButton = isVideoJob && jobStatus?.hasSrt === true;
+
+  const handleDownloadSrt = async () => {
+    if (!srtUrl) return;
+    try {
+      const response = await fetch(srtUrl);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const blob = await response.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = objectUrl;
+      anchor.download = srtFilename;
+      document.body.appendChild(anchor);
+      anchor.click();
+      document.body.removeChild(anchor);
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
+    } catch {
+      window.open(srtUrl, '_blank', 'noopener,noreferrer');
+    }
+  };
 
   const handleDownloadOutput = async () => {
     if (!downloadUrl) return;
@@ -583,6 +607,17 @@ export function ProductionMonitor({
                     : 'Download MP3'}
               </span>
             </button>
+
+            {showSrtButton && (
+              <button
+                type="button"
+                onClick={handleDownloadSrt}
+                className="h-11 px-4 rounded-lg bg-[#1C1C24] hover:bg-[#252530] border border-white/[0.09] text-sm font-medium text-[#D4D4DC] inline-flex items-center justify-center gap-2 whitespace-nowrap transition-colors"
+              >
+                <FileText className="w-4 h-4" aria-hidden="true" />
+                <span>Captions (.srt)</span>
+              </button>
+            )}
 
             <button
               type="button"

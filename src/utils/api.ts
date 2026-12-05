@@ -66,6 +66,11 @@ export function getDownloadUrl(apiBaseUrl: string, jobId: string): string {
   return `${base}/api/download/${encodeURIComponent(jobId)}`;
 }
 
+export function getSrtDownloadUrl(apiBaseUrl: string, jobId: string): string {
+  const base = normalizeApiUrl(apiBaseUrl);
+  return `${base}/api/download-srt/${encodeURIComponent(jobId)}`;
+}
+
 async function extractErrorMessage(response: Response): Promise<string> {
   const fallback = `Server responded with HTTP ${response.status}${response.statusText ? ` (${response.statusText})` : ''}.`;
   try {
@@ -191,6 +196,13 @@ export async function fetchJobStatus(
   }
 
   if (!response.ok) {
+    if (response.status === 404) {
+      // The backend keeps jobs in memory, so a restart or a free-tier sleep wipes them.
+      throw new StudioApiError(
+        'This job is no longer on the server (it may have restarted or gone to sleep). Please start a new story.',
+        { status: 404 }
+      );
+    }
     const detail = await extractErrorMessage(response);
     throw new StudioApiError(detail, { status: response.status });
   }
@@ -204,7 +216,7 @@ export async function fetchJobStatus(
     });
   }
 
-  const parsed = data as Partial<JobStatusResponse>;
+  const parsed = data as Partial<JobStatusResponse> & { has_srt?: unknown; sfx_used?: unknown };
   const status: JobStatusValue =
     parsed.status && VALID_STATUSES.has(parsed.status) ? parsed.status : 'processing';
 
@@ -213,6 +225,10 @@ export async function fetchJobStatus(
     current: typeof parsed.current === 'number' && Number.isFinite(parsed.current) ? parsed.current : 0,
     total: typeof parsed.total === 'number' && Number.isFinite(parsed.total) ? parsed.total : 0,
     error: typeof parsed.error === 'string' ? parsed.error : undefined,
+    hasSrt: parsed.has_srt === true,
+    sfxUsed: Array.isArray(parsed.sfx_used)
+      ? parsed.sfx_used.filter((c): c is string => typeof c === 'string')
+      : undefined,
   };
 }
 
@@ -224,6 +240,15 @@ export function formatFileSize(bytes: number): string {
   const mb = kb / 1024;
   if (mb < 1024) return `${mb.toFixed(2)} MB`;
   return `${(mb / 1024).toFixed(2)} GB`;
+}
+
+export function buildSrtFilename(bookName: string, targetLang: string): string {
+  const stem = bookName
+    .replace(/\.[^.]+$/, '')
+    .replace(/[^a-zA-Z0-9_-]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 48);
+  return `${stem || 'audiostory'}_${targetLang}_captions.srt`;
 }
 
 export function buildOutputFilename(
