@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactElement } from 'react';
 import {
-  AudioWaveform,
   BookOpen,
   Captions,
   CheckCircle2,
@@ -59,7 +58,7 @@ import {
 import { ServerSettingsBar } from './components/ServerSettingsBar';
 import { FileDropzone } from './components/FileDropzone';
 import { ProductionMonitor } from './components/ProductionMonitor';
-import { ChoiceCard, SelectField, StepCard, Toggle } from './components/ui';
+import { BrandMark, ChoiceCard, SelectField, StepCard, Toggle } from './components/ui';
 
 const POLL_INTERVAL_MS = 3000;
 const PASSCODE_STORAGE_KEY = 'indic_audiostory_passcode'; // session only, cleared when the tab closes
@@ -347,14 +346,12 @@ export default function App() {
       <header className="border-b border-white/[0.08] bg-[#0C0C0E]/95 sticky top-0 z-20 backdrop-blur-sm">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-6">
           <div className="flex items-center gap-3 min-w-0">
-            <span className="w-8 h-8 rounded-lg bg-[#E59A3C]/15 border border-[#E59A3C]/35 inline-flex items-center justify-center shrink-0">
-              <AudioWaveform className="w-4 h-4 text-[#E59A3C]" aria-hidden="true" />
-            </span>
+            <BrandMark className="w-9 h-9 shrink-0" />
             <div className="min-w-0 leading-tight">
               <span className="block font-display text-base font-semibold tracking-tight truncate">
-                Reel &amp; AudioStory Studio
+                Reel &amp; AudioStory <span className="text-[#E59A3C]">Studio</span>
               </span>
-              <span className="hidden sm:block text-[11px] text-[#7F7F8D]">Indic languages · narrated stories & animated Reels</span>
+              <span className="hidden sm:block text-[11px] text-[#7F7F8D]">Narrated stories and animated Reels in Indian languages</span>
             </div>
           </div>
 
@@ -381,14 +378,22 @@ export default function App() {
         />
 
         {/* Hero */}
-        <div>
-          <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight text-[#F4F4F6]">
-            Turn any script into a narrated Reel
+        <div className="space-y-4">
+          <h1 className="text-3xl sm:text-5xl font-semibold tracking-tight text-[#F4F4F6] leading-[1.1]">
+            Turn any script into a{' '}
+            <span className="bg-gradient-to-r from-[#F6BE6E] to-[#E59A3C] bg-clip-text text-transparent">narrated Reel</span>
           </h1>
-          <p className="mt-2.5 text-[15px] text-[#A1A1AE] max-w-2xl leading-relaxed">
-            Upload your script and a music track, pick a language, voice and tone. We narrate it, mix the music,
-            add sound effects that fit the story, and can animate it into a 9:16 Reel.
+          <p className="text-base text-[#A1A1AE] max-w-2xl leading-relaxed">
+            Upload a script and a music track, choose a language, voice and tone. We narrate it, mix the music, add
+            fitting sound effects, and can animate it into a vertical Reel.
           </p>
+          <ul className="flex flex-wrap gap-2 pt-1" aria-label="Highlights">
+            {[`${LANGUAGES.length} languages`, `${REEL_TONES.length} tones`, 'MP3 or 9:16 MP4', 'Captions and sound effects'].map((item) => (
+              <li key={item} className="px-3 py-1 rounded-full text-xs font-medium text-[#C9C9D3] bg-white/[0.04] border border-white/[0.08]">
+                {item}
+              </li>
+            ))}
+          </ul>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
@@ -713,6 +718,16 @@ export default function App() {
           </div>
         </div>
       </main>
+
+      <footer className="border-t border-white/[0.07] mt-4">
+        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#7F7F8D]">
+          <span className="inline-flex items-center gap-2">
+            <BrandMark className="w-4 h-4" />
+            Reel &amp; AudioStory Studio
+          </span>
+          <span>Narration powered by Bodhan Indic-Speak</span>
+        </div>
+      </footer>
     </div>
   );
 }

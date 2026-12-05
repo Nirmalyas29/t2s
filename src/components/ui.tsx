@@ -1,6 +1,27 @@
 import type { ReactNode } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
 
+/** Product logo mark: a waveform on an amber tile. Mirrors public/favicon.svg. */
+export function BrandMark({ className = 'w-9 h-9' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 32 32" className={className} role="img" aria-label="Reel & AudioStory Studio logo">
+      <defs>
+        <linearGradient id="brand-mark-gradient" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#F6BE6E" />
+          <stop offset="1" stopColor="#D9822B" />
+        </linearGradient>
+      </defs>
+      <rect width="32" height="32" rx="8" fill="url(#brand-mark-gradient)" />
+      <g fill="#17110A">
+        <rect x="6.5" y="13" width="3" height="6" rx="1.5" />
+        <rect x="11.5" y="9" width="3" height="14" rx="1.5" />
+        <rect x="16.5" y="6" width="3" height="20" rx="1.5" />
+        <rect x="21.5" y="10" width="3" height="12" rx="1.5" />
+      </g>
+    </svg>
+  );
+}
+
 const FOCUS =
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E59A3C] focus-visible:ring-offset-2 focus-visible:ring-offset-[#141418]';
 

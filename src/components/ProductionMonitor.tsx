@@ -2,14 +2,17 @@ import { useEffect, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
+  Circle,
+  Clock,
   Download,
-  Film,
   FileText,
+  Film,
   Headphones,
   Loader2,
   RefreshCw,
   RotateCcw,
   Settings2,
+  Sparkles,
 } from 'lucide-react';
 import type {
   ActiveJobMeta,
@@ -47,87 +50,109 @@ interface ProductionMonitorProps {
   };
 }
 
-interface StageDescriptor {
-  key: Exclude<JobStatusValue, 'failed'>;
-  label: string;
-  detail: string;
+type ActiveStage = Exclude<JobStatusValue, 'failed'>;
+
+const CARD = 'bg-[#141418] border border-white/[0.08] rounded-2xl shadow-[0_1px_0_rgba(255,255,255,0.03)_inset]';
+const BTN_SECONDARY =
+  'h-11 px-4 rounded-lg bg-[#1C1C24] hover:bg-[#252530] border border-white/[0.09] text-sm font-medium text-[#D4D4DC] inline-flex items-center justify-center gap-2 whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E59A3C]';
+
+const STAGE_LABELS: Record<ActiveStage, string> = {
+  queued: 'In line',
+  extracting: 'Reading your script',
+  processing: 'Narrating',
+  mixing: 'Mixing audio',
+  rendering_video: 'Animating your Reel',
+  completed: 'Ready',
+};
+
+function stageList(isVideo: boolean): ActiveStage[] {
+  return isVideo
+    ? ['queued', 'extracting', 'processing', 'mixing', 'rendering_video', 'completed']
+    : ['queued', 'extracting', 'processing', 'mixing', 'completed'];
 }
 
-const PIPELINE_STAGES: readonly StageDescriptor[] = [
-  { key: 'queued', label: 'Queued', detail: 'Job registered on FastAPI worker queue' },
-  { key: 'extracting', label: 'Extracting', detail: 'Parsing book chapters and text chunks' },
-  { key: 'processing', label: 'Processing', detail: 'Translating & synthesizing narrator voice' },
-  { key: 'mixing', label: 'Mixing', detail: 'Ducking and mastering BGM audio bed' },
-  {
-    key: 'rendering_video',
-    label: 'Rendering Video',
-    detail: 'Rendering Video — Animating 2D scenes & transitions',
-  },
-  { key: 'completed', label: 'Completed', detail: 'Output file ready for playback and download' },
-];
+function stageDetail(stage: ActiveStage, current: number, total: number): string {
+  switch (stage) {
+    case 'queued':
+      return 'Your job is registered and about to start.';
+    case 'extracting':
+      return 'Splitting the script into short parts.';
+    case 'processing':
+      return total > 0
+        ? `Part ${Math.min(Math.max(current, 1), total)} of ${total}: translating and recording the voice.`
+        : 'Translating and recording the voice.';
+    case 'mixing':
+      return 'Blending the music and sound effects under the voice.';
+    case 'rendering_video':
+      return 'Drawing scenes, adding camera moves and captions. This is the longest step.';
+    case 'completed':
+      return 'Your file is ready to play and download.';
+  }
+}
 
-const STAGE_ORDER: Record<JobStatusValue, number> = {
-  queued: 0,
-  extracting: 1,
-  processing: 2,
-  mixing: 3,
-  rendering_video: 4,
-  completed: 5,
-  failed: -1,
-};
-
-const STATUS_META: Record<
-  JobStatusValue,
-  { label: string; textColor: string; bgColor: string; borderColor: string }
-> = {
-  queued: {
-    label: 'Queued',
-    textColor: 'text-[#F0AD54]',
-    bgColor: 'bg-[#E59A3C]/12',
-    borderColor: 'border-[#E59A3C]/30',
-  },
-  extracting: {
-    label: 'Extracting',
-    textColor: 'text-[#F0AD54]',
-    bgColor: 'bg-[#E59A3C]/12',
-    borderColor: 'border-[#E59A3C]/30',
-  },
-  processing: {
-    label: 'Processing',
-    textColor: 'text-[#F0AD54]',
-    bgColor: 'bg-[#E59A3C]/12',
-    borderColor: 'border-[#E59A3C]/30',
-  },
-  mixing: {
-    label: 'Mixing',
-    textColor: 'text-[#F0AD54]',
-    bgColor: 'bg-[#E59A3C]/12',
-    borderColor: 'border-[#E59A3C]/30',
-  },
-  rendering_video: {
-    label: 'Rendering Video',
-    textColor: 'text-[#F0AD54]',
-    bgColor: 'bg-[#E59A3C]/12',
-    borderColor: 'border-[#E59A3C]/30',
-  },
-  completed: {
-    label: 'Completed',
-    textColor: 'text-[#34D399]',
-    bgColor: 'bg-[#10B981]/12',
-    borderColor: 'border-[#10B981]/30',
-  },
-  failed: {
-    label: 'Failed',
-    textColor: 'text-[#F87171]',
-    bgColor: 'bg-[#EF4444]/12',
-    borderColor: 'border-[#EF4444]/30',
-  },
-};
+/** Overall progress, so the bar moves through every stage instead of only the narration step. */
+function overallPercent(status: JobStatusValue, current: number, total: number, isVideo: boolean): number {
+  const frac = total > 0 ? Math.min(1, Math.max(0, (current - 1) / total)) : 0;
+  switch (status) {
+    case 'queued':
+      return 3;
+    case 'extracting':
+      return 6;
+    case 'processing':
+      return isVideo ? Math.round(8 + 52 * frac) : Math.round(10 + 72 * frac);
+    case 'mixing':
+      return isVideo ? 66 : 90;
+    case 'rendering_video':
+      return 76;
+    case 'completed':
+      return 100;
+    case 'failed':
+      return 0;
+  }
+}
 
 function formatElapsed(seconds: number): string {
   const mins = Math.floor(seconds / 60);
   const secs = seconds % 60;
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+function humanizeCue(cue: string): string {
+  const text = cue.replace(/_/g, ' ').trim();
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** Turns raw backend / network errors into something a non-technical user can act on. */
+function friendlyError(raw: string | null | undefined): { title: string; hint: string } {
+  const text = (raw ?? '').toLowerCase();
+  if (text.includes('no longer on the server')) {
+    return { title: 'This job is no longer on the server', hint: 'The server restarted or went to sleep. Please start a new story.' };
+  }
+  if (text.includes('authentication') || text.includes('passcode')) {
+    return { title: 'The team passcode was not accepted', hint: 'Check the passcode and try again.' };
+  }
+  if (text.includes('unable to reach') || text.includes('failed to fetch') || text.includes('network')) {
+    return { title: 'We could not reach the server', hint: 'It may still be waking up. Wait a minute, then retry, or check the server address in Settings.' };
+  }
+  if (text.includes('name or service not known') || text.includes('connecterror') || text.includes('timed out') || text.includes('timeout')) {
+    return { title: 'A voice or translation service did not respond', hint: 'This is usually temporary. Please try again in a moment.' };
+  }
+  if (text.includes('unsupported format')) {
+    return { title: 'That script format is not supported', hint: 'Use a .json, .txt, .pdf or .epub file.' };
+  }
+  if (text.includes('ffmpeg') || text.includes('non-zero exit')) {
+    return { title: 'The video could not be rendered', hint: 'Try a shorter script or Preview mode, or create an audio story instead.' };
+  }
+  return { title: 'Something went wrong while creating your story', hint: 'Please try again. If it keeps happening, share the details below with your team.' };
+}
+
+function SummaryRow({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex items-baseline justify-between gap-4">
+      <dt className="text-[#8E8E9B]">{label}</dt>
+      <dd className="text-[#F4F4F6] font-medium text-right">{children}</dd>
+    </div>
+  );
 }
 
 export function ProductionMonitor({
@@ -143,6 +168,7 @@ export function ProductionMonitor({
 }: ProductionMonitorProps) {
   const [elapsedSec, setElapsedSec] = useState(0);
   const [isDownloading, setIsDownloading] = useState(false);
+  const [lastActiveStage, setLastActiveStage] = useState<ActiveStage | null>(null);
 
   const isRunning =
     isSubmitting ||
@@ -165,45 +191,46 @@ export function ProductionMonitor({
     return () => window.clearInterval(timer);
   }, [activeJob, isRunning]);
 
+  useEffect(() => {
+    if (jobStatus && jobStatus.status !== 'failed') {
+      setLastActiveStage(jobStatus.status);
+    }
+  }, [jobStatus]);
+
+  useEffect(() => {
+    if (!activeJob) setLastActiveStage(null);
+  }, [activeJob]);
+
   const currentStatus: JobStatusValue = jobStatus?.status ?? 'queued';
   const currentChunks = jobStatus?.current ?? 0;
   const totalChunks = jobStatus?.total ?? 0;
-  const hasKnownTotal = totalChunks > 0;
-  const clampedPercent = hasKnownTotal
-    ? Math.min(100, Math.max(0, Math.round((currentChunks / totalChunks) * 100)))
-    : currentStatus === 'completed'
-      ? 100
-      : 0;
 
-  const isVideoJob = activeJob?.outputFormat === 'video';
+  const isVideoJob = activeJob ? activeJob.outputFormat === 'video' : draftSummary.outputFormat === 'video';
   const downloadUrl = activeJob ? getDownloadUrl(activeJob.apiBaseUrl, activeJob.jobId) : '';
   const downloadFilename = activeJob
-    ? buildOutputFilename(
-        activeJob.bookName,
-        activeJob.targetLang,
-        activeJob.voice,
-        activeJob.outputFormat
-      )
+    ? buildOutputFilename(activeJob.bookName, activeJob.targetLang, activeJob.voice, activeJob.outputFormat)
     : 'audiostory.mp3';
-
   const srtUrl = activeJob ? getSrtDownloadUrl(activeJob.apiBaseUrl, activeJob.jobId) : '';
   const srtFilename = activeJob ? buildSrtFilename(activeJob.bookName, activeJob.targetLang) : 'captions.srt';
   const showSrtButton = isVideoJob && jobStatus?.hasSrt === true;
+
+  const saveBlob = (blob: Blob, filename: string) => {
+    const objectUrl = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = objectUrl;
+    anchor.download = filename;
+    document.body.appendChild(anchor);
+    anchor.click();
+    document.body.removeChild(anchor);
+    window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
+  };
 
   const handleDownloadSrt = async () => {
     if (!srtUrl) return;
     try {
       const response = await fetch(srtUrl);
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const blob = await response.blob();
-      const objectUrl = URL.createObjectURL(blob);
-      const anchor = document.createElement('a');
-      anchor.href = objectUrl;
-      anchor.download = srtFilename;
-      document.body.appendChild(anchor);
-      anchor.click();
-      document.body.removeChild(anchor);
-      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
+      saveBlob(await response.blob(), srtFilename);
     } catch {
       window.open(srtUrl, '_blank', 'noopener,noreferrer');
     }
@@ -214,20 +241,10 @@ export function ProductionMonitor({
     setIsDownloading(true);
     try {
       const response = await fetch(downloadUrl);
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}`);
-      }
-      const blob = await response.blob();
-      const objectUrl = URL.createObjectURL(blob);
-      const anchor = document.createElement('a');
-      anchor.href = objectUrl;
-      anchor.download = downloadFilename;
-      document.body.appendChild(anchor);
-      anchor.click();
-      document.body.removeChild(anchor);
-      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      saveBlob(await response.blob(), downloadFilename);
     } catch {
-      // Fallback to direct navigation if cross-origin blob fetch is restricted
+      // Fallback to direct navigation if a cross-origin blob fetch is restricted
       const anchor = document.createElement('a');
       anchor.href = downloadUrl;
       anchor.download = downloadFilename;
@@ -240,113 +257,70 @@ export function ProductionMonitor({
     }
   };
 
-  // 1. IDLE STATE (No active job, not submitting, no submission error)
+  // 1. IDLE: nothing running yet
   if (!isSubmitting && !activeJob && !errorMessage) {
     return (
-      <aside className="bg-[#141418] border border-white/[0.08] rounded-xl p-6 sm:p-7 space-y-6">
-        <div>
-          <h2 className="text-lg font-semibold text-[#F4F4F6]">Production Monitor</h2>
-          <p className="mt-1.5 text-sm text-[#A1A1AE] leading-relaxed">
-            Upload your manuscript and background score, then start generation to track chunk-by-chunk
-            narration and audio mastering live.
-          </p>
+      <aside className={`${CARD} p-6 sm:p-7 space-y-6`}>
+        <div className="flex items-start gap-3.5">
+          <span className="w-10 h-10 rounded-xl bg-[#E59A3C]/12 border border-[#E59A3C]/30 inline-flex items-center justify-center shrink-0">
+            {draftSummary.outputFormat === 'video' ? (
+              <Film className="w-5 h-5 text-[#E59A3C]" aria-hidden="true" />
+            ) : (
+              <Headphones className="w-5 h-5 text-[#E59A3C]" aria-hidden="true" />
+            )}
+          </span>
+          <div>
+            <h2 className="text-lg font-semibold text-[#F4F4F6]">Your result appears here</h2>
+            <p className="mt-1 text-sm text-[#A1A1AE] leading-relaxed">
+              Fill in the steps on the left, then start. You will see live progress here, and the finished{' '}
+              {draftSummary.outputFormat === 'video' ? 'Reel' : 'audio story'} can be played and downloaded.
+            </p>
+          </div>
         </div>
 
         <div className="border-t border-white/[0.07] pt-5 space-y-3.5">
-          <h3 className="text-xs font-medium text-[#7F7F8D]">Current Session Setup</h3>
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-[#7F7F8D]">Your setup</h3>
           <dl className="space-y-2.5 text-sm">
-            <div className="flex items-baseline justify-between gap-4">
-              <dt className="text-[#8E8E9B]">Language Pair</dt>
-              <dd className="text-[#F4F4F6] font-medium text-right">
-                {formatLanguageShort(draftSummary.sourceLang)} →{' '}
-                {formatLanguageShort(draftSummary.targetLang)}
-              </dd>
-            </div>
-            <div className="flex items-baseline justify-between gap-4">
-              <dt className="text-[#8E8E9B]">Narrator Voice</dt>
-              <dd className="text-[#F4F4F6] font-medium">{draftSummary.voice}</dd>
-            </div>
-            <div className="flex items-baseline justify-between gap-4">
-              <dt className="text-[#8E8E9B]">Mode</dt>
-              <dd className="text-[#F4F4F6]">
-                {draftSummary.mode === 'translate' ? 'Translate & Narrate' : 'Narrate Only'}
-              </dd>
-            </div>
+            <SummaryRow label="Narration">
+              {formatLanguageShort(draftSummary.targetLang)} · {draftSummary.voice}
+            </SummaryRow>
+            <SummaryRow label="Task">
+              {draftSummary.mode === 'translate' ? 'Translate & narrate' : 'Narrate only'}
+            </SummaryRow>
+            <SummaryRow label="Output">
+              {draftSummary.outputFormat === 'video' ? 'Animated Reel (.mp4)' : 'Audio story (.mp3)'}
+            </SummaryRow>
             {draftSummary.reelTone && (
-              <div className="flex items-baseline justify-between gap-4">
-                <dt className="text-[#8E8E9B]">Tone</dt>
-                <dd className="text-[#F4F4F6] font-medium text-right">{REEL_TONE_DETAILS[draftSummary.reelTone].title}</dd>
-              </div>
+              <SummaryRow label="Tone">{REEL_TONE_DETAILS[draftSummary.reelTone].title}</SummaryRow>
             )}
-            <div className="flex items-baseline justify-between gap-4">
-              <dt className="text-[#8E8E9B]">Output Format</dt>
-              <dd className="text-[#F4F4F6] font-medium">
-                {draftSummary.outputFormat === 'video'
-                  ? 'Reel Video 9:16 (.mp4)'
-                  : 'Audio Story (.mp3)'}
-              </dd>
-            </div>
-            {draftSummary.outputFormat === 'video' && (
-              <div className="flex items-baseline justify-between gap-4">
-                <dt className="text-[#8E8E9B]">Visual Style</dt>
-                <dd className="text-[#F4F4F6] text-right">{draftSummary.visualStyle}</dd>
-              </div>
-            )}
-            <div className="flex items-baseline justify-between gap-4">
-              <dt className="text-[#8E8E9B]">BGM Mix Level</dt>
-              <dd className="font-mono tabular-nums text-[#F4F4F6]">{draftSummary.bgmDb} dB</dd>
-            </div>
-            <div className="flex items-baseline justify-between gap-4">
-              <dt className="text-[#8E8E9B]">Scope</dt>
-              <dd className="text-[#F4F4F6]">
-                {draftSummary.preview ? 'Preview (first 3 chunks)' : 'Full manuscript'}
-              </dd>
-            </div>
-            <div className="flex items-baseline justify-between gap-4">
-              <dt className="text-[#8E8E9B]">Files Attached</dt>
-              <dd className="font-mono tabular-nums text-[#A1A1AE]">
-                {(draftSummary.bookName ? 1 : 0) + (draftSummary.bgmName ? 1 : 0)} / 2
-              </dd>
-            </div>
+            {draftSummary.outputFormat === 'video' && <SummaryRow label="Visual style">{draftSummary.visualStyle}</SummaryRow>}
+            <SummaryRow label="Music volume">
+              <span className="font-mono tabular-nums">{draftSummary.bgmDb} dB</span>
+            </SummaryRow>
+            <SummaryRow label="Length">{draftSummary.preview ? 'Preview (first 3 parts)' : 'Full script'}</SummaryRow>
+            <SummaryRow label="Files added">
+              <span className="font-mono tabular-nums">{(draftSummary.bookName ? 1 : 0) + (draftSummary.bgmName ? 1 : 0)} of 2</span>
+            </SummaryRow>
           </dl>
-        </div>
-
-        <div className="border-t border-white/[0.07] pt-5">
-          <div className="flex items-center gap-3 text-sm text-[#A1A1AE]">
-            {draftSummary.outputFormat === 'video' ? (
-              <>
-                <Film className="w-4 h-4 text-[#E59A3C] shrink-0" aria-hidden="true" />
-                <span>9:16 Reel preview and MP4 download appear here once rendering completes.</span>
-              </>
-            ) : (
-              <>
-                <Headphones className="w-4 h-4 text-[#E59A3C] shrink-0" aria-hidden="true" />
-                <span>Output player and MP3 download appear here once mixing completes.</span>
-              </>
-            )}
-          </div>
         </div>
       </aside>
     );
   }
 
-  // 2. UPLOADING INITIAL REQUEST
+  // 2. UPLOADING
   if (isSubmitting) {
     return (
-      <aside className="bg-[#141418] border border-white/[0.08] rounded-xl p-6 sm:p-7 space-y-5">
+      <aside className={`${CARD} p-6 sm:p-7 space-y-5`}>
         <div className="flex items-center justify-between gap-4">
-          <h2 className="text-lg font-semibold text-[#F4F4F6]">Uploading Files</h2>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-[#E59A3C]/12 border border-[#E59A3C]/30 text-xs font-medium text-[#F0AD54]">
+          <h2 className="text-lg font-semibold text-[#F4F4F6]">Uploading your files</h2>
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#E59A3C]/12 border border-[#E59A3C]/30 text-xs font-medium text-[#F0AD54]">
             <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-            <span>Submitting</span>
+            <span>Sending</span>
           </div>
         </div>
-
         <p className="text-sm text-[#A1A1AE] leading-relaxed">
-          Sending manuscript and background music to the backend server. Cold starts on hosted
-          instances may take a few moments to respond.
+          Sending your script and music to the server. If it has been idle, it may take up to a minute to wake up. Please keep this tab open.
         </p>
-
         <div className="h-2 w-full rounded-full bg-[#22222B] overflow-hidden">
           <div className="h-full w-1/3 bg-[#E59A3C] rounded-full animate-pulse" />
         </div>
@@ -354,38 +328,30 @@ export function ProductionMonitor({
     );
   }
 
-  // 3. SUBMISSION FAILED BEFORE JOB ID WAS CREATED
+  // 3. FAILED BEFORE A JOB EXISTED
   if (!activeJob && errorMessage) {
+    const friendly = friendlyError(errorMessage);
     return (
-      <aside className="bg-[#141418] border border-[#EF4444]/35 rounded-xl p-6 sm:p-7 space-y-5">
-        <div className="flex items-center justify-between gap-4">
-          <h2 className="text-lg font-semibold text-[#F4F4F6]">Unable to Start Job</h2>
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-[#EF4444]/12 border border-[#EF4444]/30 text-xs font-medium text-[#F87171]">
-            <AlertCircle className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Error</span>
+      <aside className={`${CARD} !border-[#EF4444]/35 p-6 sm:p-7 space-y-5`}>
+        <div className="flex items-start gap-3">
+          <AlertCircle className="w-5 h-5 text-[#F87171] mt-0.5 shrink-0" aria-hidden="true" />
+          <div role="alert" className="space-y-1.5">
+            <h2 className="text-lg font-semibold text-[#F4F4F6]">{friendly.title}</h2>
+            <p className="text-sm text-[#A1A1AE] leading-relaxed">{friendly.hint}</p>
           </div>
         </div>
-
-        <div role="alert" className="text-sm text-[#FCA5A5] leading-relaxed">
-          {errorMessage}
-        </div>
-
+        <details className="text-xs text-[#8E8E9B]">
+          <summary className="cursor-pointer select-none hover:text-[#D4D4DC]">Technical details</summary>
+          <p className="mt-2 font-mono break-words text-[#FCA5A5]">{errorMessage}</p>
+        </details>
         <div className="border-t border-white/[0.07] pt-4 flex flex-wrap items-center gap-3">
           {isUnreachable && (
-            <button
-              type="button"
-              onClick={onOpenServerSettings}
-              className="h-10 px-4 rounded-lg bg-[#1E1E26] hover:bg-[#272731] border border-white/[0.1] text-sm font-medium text-[#F4F4F6] inline-flex items-center gap-2 transition-colors"
-            >
+            <button type="button" onClick={onOpenServerSettings} className={BTN_SECONDARY}>
               <Settings2 className="w-4 h-4 text-[#E59A3C]" aria-hidden="true" />
-              <span>Open Server Settings</span>
+              <span>Server settings</span>
             </button>
           )}
-          <button
-            type="button"
-            onClick={onResetJob}
-            className="h-10 px-4 rounded-lg text-sm font-medium text-[#A1A1AE] hover:text-[#F4F4F6] transition-colors"
-          >
+          <button type="button" onClick={onResetJob} className="h-11 px-4 rounded-lg text-sm font-medium text-[#A1A1AE] hover:text-[#F4F4F6] transition-colors">
             Dismiss
           </button>
         </div>
@@ -393,39 +359,51 @@ export function ProductionMonitor({
     );
   }
 
-  // 4. ACTIVE, FAILED, OR COMPLETED JOB
-  const statusVisual =
-    errorMessage && currentStatus !== 'failed'
-      ? STATUS_META.failed
-      : STATUS_META[currentStatus];
+  // 4. ACTIVE / COMPLETED / FAILED JOB
   const isCompleted = currentStatus === 'completed' && !errorMessage;
   const isFailed = currentStatus === 'failed' || Boolean(errorMessage);
-  const currentStageIndex = STAGE_ORDER[currentStatus];
+  const stages = stageList(isVideoJob);
+  const activeStageForList: ActiveStage = isFailed ? (lastActiveStage ?? 'queued') : (currentStatus as ActiveStage);
+  const currentStageIndex = Math.max(0, stages.indexOf(activeStageForList));
+  const percent = isCompleted
+    ? 100
+    : isFailed
+      ? (lastActiveStage ? overallPercent(lastActiveStage, currentChunks, totalChunks, isVideoJob) : 0)
+      : overallPercent(currentStatus, currentChunks, totalChunks, isVideoJob);
+  const friendly = friendlyError(jobStatus?.error || errorMessage);
+  const slowStart = isRunning && (currentStatus === 'queued' || jobStatus === null) && elapsedSec >= 20;
+  const sfxCues = Array.from(new Set(jobStatus?.sfxUsed ?? []));
+
+  const title = isCompleted
+    ? isVideoJob
+      ? 'Your Reel is ready'
+      : 'Your audio story is ready'
+    : isFailed
+      ? 'We hit a problem'
+      : isVideoJob
+        ? 'Creating your Reel'
+        : 'Creating your audio story';
+
+  const pill = isCompleted
+    ? { text: 'Ready', cls: 'bg-[#10B981]/12 border-[#10B981]/30 text-[#34D399]' }
+    : isFailed
+      ? { text: errorMessage && currentStatus !== 'failed' ? 'Connection issue' : 'Failed', cls: 'bg-[#EF4444]/12 border-[#EF4444]/30 text-[#F87171]' }
+      : { text: 'In progress', cls: 'bg-[#E59A3C]/12 border-[#E59A3C]/30 text-[#F0AD54]' };
 
   return (
-    <aside className="bg-[#141418] border border-white/[0.08] rounded-xl p-6 sm:p-7 space-y-6">
-      {/* Header + Status Badge */}
+    <aside className={`${CARD} p-6 sm:p-7 space-y-6`}>
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
-          <h2 className="text-lg font-semibold text-[#F4F4F6]">
-            {isCompleted
-              ? isVideoJob
-                ? 'Reel Video Ready'
-                : 'Audio Story Ready'
-              : isFailed
-                ? 'Production Halted'
-                : 'Production In Progress'}
-          </h2>
+          <h2 className="text-lg sm:text-xl font-semibold text-[#F4F4F6] leading-snug">{title}</h2>
           {activeJob && (
-            <p className="mt-1 text-xs font-mono text-[#7F7F8D] truncate" title={activeJob.jobId}>
-              Job {activeJob.jobId}
+            <p className="mt-1 text-xs text-[#7F7F8D] truncate">
+              {formatLanguageShort(activeJob.targetLang)} · {activeJob.voice} ·{' '}
+              {isVideoJob ? 'Animated Reel' : 'Audio story'}
+              {activeJob.preview ? ' · Preview' : ''}
             </p>
           )}
         </div>
-
-        <div
-          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md border text-xs font-semibold whitespace-nowrap shrink-0 ${statusVisual.bgColor} ${statusVisual.borderColor} ${statusVisual.textColor}`}
-        >
+        <div className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-semibold whitespace-nowrap shrink-0 ${pill.cls}`}>
           {isCompleted ? (
             <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
           ) : isFailed ? (
@@ -433,157 +411,106 @@ export function ProductionMonitor({
           ) : (
             <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
           )}
-          <span>{errorMessage && currentStatus !== 'failed' ? 'Connection Error' : statusVisual.label}</span>
+          <span>{pill.text}</span>
         </div>
       </div>
 
-      {/* Job metadata line (clean unboxed text) */}
-      {activeJob && (
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#A1A1AE]">
-          <span>{formatLanguageShort(activeJob.targetLang)}</span>
-          <span aria-hidden="true">·</span>
-          <span>Voice: {activeJob.voice}</span>
-          <span aria-hidden="true">·</span>
-          <span>{isVideoJob ? `Reel 9:16 (${activeJob.visualStyle})` : 'Audio (.mp3)'}</span>
-          <span aria-hidden="true">·</span>
-          <span className="font-mono tabular-nums">{activeJob.bgmDb} dB</span>
-          {activeJob.preview && (
-            <>
-              <span aria-hidden="true">·</span>
-              <span>Preview (3 chunks)</span>
-            </>
-          )}
-        </div>
-      )}
-
-      {/* Visual Progress Bar */}
+      {/* Progress */}
       <div className="space-y-2.5">
         <div className="flex items-baseline justify-between gap-2 text-sm">
-          <span className="text-[#A1A1AE]">Chunk Progress</span>
-          <div className="flex items-baseline gap-2.5 font-mono tabular-nums">
-            <span className="text-[#F4F4F6] font-medium">
-              {hasKnownTotal
-                ? `${currentChunks} / ${totalChunks} chunks`
-                : isCompleted
-                  ? 'All chunks complete'
-                  : 'Preparing chunks…'}
-            </span>
-            {hasKnownTotal && (
-              <span className="text-xs text-[#8E8E9B]">{clampedPercent}%</span>
-            )}
-          </div>
+          <span className="text-[#D4D4DC] font-medium">
+            {isCompleted ? 'All done' : isFailed ? (lastActiveStage ? `Stopped at: ${STAGE_LABELS[lastActiveStage]}` : 'Stopped') : STAGE_LABELS[currentStatus as ActiveStage]}
+          </span>
+          <span className="font-mono tabular-nums text-xs text-[#8E8E9B]">{percent}%</span>
         </div>
-
         <div
           role="progressbar"
-          aria-valuenow={hasKnownTotal ? clampedPercent : undefined}
+          aria-valuenow={percent}
           aria-valuemin={0}
           aria-valuemax={100}
-          aria-label="Audio story generation progress"
+          aria-label={isVideoJob ? 'Reel creation progress' : 'Audio story creation progress'}
           className="h-2.5 w-full rounded-full bg-[#22222B] overflow-hidden"
         >
-          {isCompleted ? (
-            <div className="h-full w-full bg-[#34D399] rounded-full transition-all duration-300" />
-          ) : isFailed ? (
-            <div
-              className="h-full bg-[#F87171] rounded-full transition-all duration-300"
-              style={{ width: `${Math.max(clampedPercent, 12)}%` }}
-            />
-          ) : hasKnownTotal ? (
-            <div
-              className="h-full bg-[#E59A3C] rounded-full transition-all duration-500 ease-out"
-              style={{ width: `${Math.max(clampedPercent, 4)}%` }}
-            />
-          ) : (
-            <div className="h-full w-2/5 bg-[#E59A3C]/80 rounded-full animate-pulse" />
-          )}
+          <div
+            className={`h-full rounded-full transition-all duration-700 ease-out ${
+              isCompleted ? 'bg-[#34D399]' : isFailed ? 'bg-[#F87171]' : 'bg-gradient-to-r from-[#E59A3C] to-[#F2B25C]'
+            } ${isRunning && currentStatus === 'rendering_video' ? 'animate-pulse' : ''}`}
+            style={{ width: `${Math.max(percent, 3)}%` }}
+          />
         </div>
-
         {isRunning && (
           <div className="flex items-center justify-between text-xs text-[#7F7F8D]">
-            <span>Polling server every 3 seconds</span>
-            <span className="font-mono tabular-nums">Elapsed {formatElapsed(elapsedSec)}</span>
+            <span className="inline-flex items-center gap-1.5">
+              <Clock className="w-3 h-3" aria-hidden="true" />
+              Updates automatically. Keep this tab open.
+            </span>
+            <span className="font-mono tabular-nums">{formatElapsed(elapsedSec)}</span>
           </div>
+        )}
+        {slowStart && (
+          <p className="text-xs text-[#F0AD54] bg-[#E59A3C]/10 border border-[#E59A3C]/25 rounded-lg px-3 py-2 leading-relaxed">
+            The server may be waking up after being idle. This can take up to a minute, and your job will start by itself.
+          </p>
         )}
       </div>
 
-      {/* Error Message Panel */}
+      {/* Failure */}
       {isFailed && (
-        <div
-          role="alert"
-          className="rounded-lg bg-[#EF4444]/10 border border-[#EF4444]/30 p-4 space-y-3"
-        >
-          <p className="text-sm font-medium text-[#FCA5A5]">
-            {jobStatus?.error || errorMessage || 'The backend reported that this job failed.'}
-          </p>
+        <div role="alert" className="rounded-xl bg-[#EF4444]/10 border border-[#EF4444]/30 p-4 space-y-3">
+          <div className="space-y-1">
+            <p className="text-sm font-semibold text-[#FCA5A5]">{friendly.title}</p>
+            <p className="text-sm text-[#E8B4B4] leading-relaxed">{friendly.hint}</p>
+          </div>
+          {(jobStatus?.error || errorMessage) && (
+            <details className="text-xs text-[#C98A8A]">
+              <summary className="cursor-pointer select-none hover:text-[#FCA5A5]">Technical details</summary>
+              <p className="mt-2 font-mono break-words">{jobStatus?.error || errorMessage}</p>
+            </details>
+          )}
           <div className="flex flex-wrap items-center gap-2.5">
             {isUnreachable && activeJob && (
-              <button
-                type="button"
-                onClick={onRetryPoll}
-                className="h-9 px-3.5 rounded-md bg-[#231B1D] hover:bg-[#2F2124] border border-[#EF4444]/35 text-xs font-medium text-[#FCA5A5] inline-flex items-center gap-1.5 transition-colors"
-              >
+              <button type="button" onClick={onRetryPoll} className="h-9 px-3.5 rounded-md bg-[#231B1D] hover:bg-[#2F2124] border border-[#EF4444]/35 text-xs font-medium text-[#FCA5A5] inline-flex items-center gap-1.5 transition-colors">
                 <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Retry Status Check</span>
+                <span>Check again</span>
               </button>
             )}
             {isUnreachable && (
-              <button
-                type="button"
-                onClick={onOpenServerSettings}
-                className="h-9 px-3.5 rounded-md bg-[#1B1B22] hover:bg-[#24242E] border border-white/[0.1] text-xs font-medium text-[#F4F4F6] inline-flex items-center gap-1.5 transition-colors"
-              >
+              <button type="button" onClick={onOpenServerSettings} className="h-9 px-3.5 rounded-md bg-[#1B1B22] hover:bg-[#24242E] border border-white/[0.1] text-xs font-medium text-[#F4F4F6] inline-flex items-center gap-1.5 transition-colors">
                 <Settings2 className="w-3.5 h-3.5 text-[#E59A3C]" aria-hidden="true" />
-                <span>Server Settings</span>
+                <span>Server settings</span>
               </button>
             )}
-            <button
-              type="button"
-              onClick={onResetJob}
-              className="h-9 px-3 rounded-md text-xs font-medium text-[#A1A1AE] hover:text-[#F4F4F6] transition-colors"
-            >
-              Clear Status
+            <button type="button" onClick={onResetJob} className="h-9 px-3.5 rounded-md bg-[#E59A3C] hover:bg-[#EEAA54] text-xs font-semibold text-[#0C0C0E] inline-flex items-center gap-1.5 transition-colors">
+              <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Start over</span>
             </button>
           </div>
         </div>
       )}
 
-      {/* Completed Output Player & Download */}
-      {isCompleted && activeJob && (
-        <div className="border-t border-white/[0.08] pt-5 space-y-4">
-          <div className="rounded-lg bg-[#0F0F13] border border-white/[0.08] p-4 space-y-3">
-            <div className="flex items-center justify-between gap-2 text-xs text-[#A1A1AE]">
-              <span className="font-medium text-[#F4F4F6] truncate" title={activeJob.bookName}>
-                {activeJob.bookName}
-              </span>
-              <span className="font-mono shrink-0">
-                {isVideoJob ? 'MP4 Reel (9:16)' : 'MP3 Audio'}
-              </span>
+      {/* Result */}
+      {isCompleted && (
+        <div className="space-y-4">
+          {isVideoJob ? (
+            <div className="w-full max-w-[270px] mx-auto aspect-[9/16] rounded-xl overflow-hidden bg-black border border-white/[0.08]">
+              <video controls playsInline preload="metadata" src={downloadUrl} className="w-full h-full object-contain">
+                Your browser does not support HTML5 video playback.
+              </video>
             </div>
-
-            {isVideoJob ? (
-              <div className="w-full max-w-[270px] mx-auto aspect-[9/16] rounded-lg overflow-hidden bg-black border border-white/[0.08]">
-                <video
-                  controls
-                  playsInline
-                  preload="metadata"
-                  src={downloadUrl}
-                  className="w-full h-full object-contain"
-                >
-                  Your browser does not support HTML5 video playback.
-                </video>
-              </div>
-            ) : (
-              <audio
-                controls
-                preload="metadata"
-                src={downloadUrl}
-                className="w-full h-11"
-              >
+          ) : (
+            <div className="rounded-xl bg-[#101014] border border-white/[0.08] p-4">
+              <audio controls preload="metadata" src={downloadUrl} className="w-full h-11">
                 Your browser does not support HTML5 audio playback.
               </audio>
-            )}
-          </div>
+            </div>
+          )}
+
+          {sfxCues.length > 0 && (
+            <p className="flex items-start gap-2 text-xs text-[#A1A1AE] leading-relaxed">
+              <Sparkles className="w-3.5 h-3.5 text-[#E59A3C] mt-0.5 shrink-0" aria-hidden="true" />
+              <span>Sound effects added: {sfxCues.map(humanizeCue).join(' · ')}</span>
+            </p>
+          )}
 
           <div className="flex flex-col sm:flex-row gap-3">
             <button
@@ -592,80 +519,53 @@ export function ProductionMonitor({
               disabled={isDownloading}
               className="flex-1 h-11 px-5 rounded-lg bg-[#E59A3C] hover:bg-[#EEAA54] text-[#0C0C0E] text-sm font-semibold transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E59A3C] focus-visible:ring-offset-2 focus-visible:ring-offset-[#141418]"
             >
-              {isDownloading ? (
-                <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-              ) : (
-                <Download className="w-4 h-4" aria-hidden="true" />
-              )}
-              <span>
-                {isDownloading
-                  ? isVideoJob
-                    ? 'Preparing MP4…'
-                    : 'Preparing MP3…'
-                  : isVideoJob
-                    ? 'Download Reel (.mp4)'
-                    : 'Download MP3'}
-              </span>
+              {isDownloading ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <Download className="w-4 h-4" aria-hidden="true" />}
+              <span>{isDownloading ? 'Preparing download…' : isVideoJob ? 'Download Reel (.mp4)' : 'Download audio (.mp3)'}</span>
             </button>
-
             {showSrtButton && (
-              <button
-                type="button"
-                onClick={handleDownloadSrt}
-                className="h-11 px-4 rounded-lg bg-[#1C1C24] hover:bg-[#252530] border border-white/[0.09] text-sm font-medium text-[#D4D4DC] inline-flex items-center justify-center gap-2 whitespace-nowrap transition-colors"
-              >
+              <button type="button" onClick={handleDownloadSrt} className={BTN_SECONDARY}>
                 <FileText className="w-4 h-4" aria-hidden="true" />
                 <span>Captions (.srt)</span>
               </button>
             )}
-
-            <button
-              type="button"
-              onClick={onResetJob}
-              className="h-11 px-4 rounded-lg bg-[#1C1C24] hover:bg-[#252530] border border-white/[0.09] text-sm font-medium text-[#D4D4DC] inline-flex items-center justify-center gap-2 whitespace-nowrap transition-colors"
-            >
+            <button type="button" onClick={onResetJob} className={BTN_SECONDARY}>
               <RotateCcw className="w-4 h-4" aria-hidden="true" />
-              <span>New Story</span>
+              <span>New story</span>
             </button>
           </div>
         </div>
       )}
 
-      {/* Pipeline Stage Checklist */}
+      {/* Steps */}
       <div className="border-t border-white/[0.07] pt-5">
-        <h3 className="text-xs font-medium text-[#7F7F8D] mb-3.5">Pipeline Stages</h3>
-        <ol className="space-y-3">
-          {PIPELINE_STAGES.map((stage, idx) => {
-            const isPast = isCompleted || (!isFailed && currentStageIndex > idx);
-            const isCurrent = !isFailed && !isCompleted && currentStageIndex === idx;
-
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-[#7F7F8D] mb-3.5">What is happening</h3>
+        <ol className="space-y-3.5">
+          {stages.map((stage, idx) => {
+            const isPast = isCompleted || idx < currentStageIndex;
+            const isCurrent = !isCompleted && idx === currentStageIndex;
+            const isStopped = isFailed && isCurrent && lastActiveStage !== null;
             return (
-              <li key={stage.key} className="flex items-start gap-3">
+              <li key={stage} className="flex items-start gap-3">
                 <div className="mt-0.5 shrink-0">
                   {isPast ? (
                     <CheckCircle2 className="w-4 h-4 text-[#34D399]" aria-hidden="true" />
+                  ) : isStopped ? (
+                    <AlertCircle className="w-4 h-4 text-[#F87171]" aria-hidden="true" />
                   ) : isCurrent ? (
                     <Loader2 className="w-4 h-4 text-[#E59A3C] animate-spin" aria-hidden="true" />
                   ) : (
-                    <span
-                      className="block w-4 h-4 rounded-full border border-white/[0.16]"
-                      aria-hidden="true"
-                    />
+                    <Circle className="w-4 h-4 text-[#4A4A56]" aria-hidden="true" />
                   )}
                 </div>
                 <div className="min-w-0">
-                  <p
-                    className={`text-sm font-medium leading-tight ${
-                      isCurrent
-                        ? 'text-[#F4F4F6]'
-                        : isPast
-                          ? 'text-[#D4D4DC]'
-                          : 'text-[#6E6E7C]'
-                    }`}
-                  >
-                    {stage.label}
+                  <p className={`text-sm font-medium leading-tight ${isCurrent ? 'text-[#F4F4F6]' : isPast ? 'text-[#D4D4DC]' : 'text-[#6E6E7C]'}`}>
+                    {STAGE_LABELS[stage]}
                   </p>
-                  <p className="text-xs text-[#7F7F8D] mt-0.5">{stage.detail}</p>
+                  {(isCurrent || isPast) && (
+                    <p className="text-xs text-[#7F7F8D] mt-0.5 leading-relaxed">
+                      {stageDetail(stage, currentChunks, totalChunks)}
+                    </p>
+                  )}
                 </div>
               </li>
             );
