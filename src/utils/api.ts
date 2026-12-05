@@ -1,0 +1,229 @@
+import type {
+  CreateJobPayload,
+  CreateJobResponse,
+  JobStatusResponse,
+  JobStatusValue,
+} from '../types/studio';
+
+const API_URL_STORAGE_KEY = 'indic_audiostory_api_url';
+
+export class StudioApiError extends Error {
+  readonly status?: number;
+  readonly isNetworkError: boolean;
+
+  constructor(message: string, options?: { status?: number; isNetworkError?: boolean }) {
+    super(message);
+    this.name = 'StudioApiError';
+    this.status = options?.status;
+    this.isNetworkError = options?.isNetworkError ?? false;
+  }
+}
+
+export function normalizeApiUrl(rawUrl: string): string {
+  return rawUrl.trim().replace(/\/+$/, '');
+}
+
+export function getEnvDefaultApiUrl(): string {
+  const envUrl = typeof import.meta.env.VITE_API_URL === 'string' ? import.meta.env.VITE_API_URL : '';
+  return normalizeApiUrl(envUrl);
+}
+
+export function loadSavedApiUrl(): { url: string; isOverridden: boolean } {
+  try {
+    const saved = window.localStorage.getItem(API_URL_STORAGE_KEY);
+    if (saved !== null) {
+      return { url: normalizeApiUrl(saved), isOverridden: true };
+    }
+  } catch {
+    // Ignore storage access errors in restricted browsing contexts
+  }
+  return { url: getEnvDefaultApiUrl(), isOverridden: false };
+}
+
+export function saveApiUrlOverride(rawUrl: string): string {
+  const normalized = normalizeApiUrl(rawUrl);
+  try {
+    window.localStorage.setItem(API_URL_STORAGE_KEY, normalized);
+  } catch {
+    // Ignore storage quota / security errors
+  }
+  return normalized;
+}
+
+export function clearApiUrlOverride(): string {
+  try {
+    window.localStorage.removeItem(API_URL_STORAGE_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+  return getEnvDefaultApiUrl();
+}
+
+export function getDownloadUrl(apiBaseUrl: string, jobId: string): string {
+  const base = normalizeApiUrl(apiBaseUrl);
+  return `${base}/api/download/${encodeURIComponent(jobId)}`;
+}
+
+async function extractErrorMessage(response: Response): Promise<string> {
+  const fallback = `Server responded with HTTP ${response.status}${response.statusText ? ` (${response.statusText})` : ''}.`;
+  try {
+    const text = await response.text();
+    if (!text) return fallback;
+    try {
+      const data = JSON.parse(text) as { detail?: unknown; error?: unknown; message?: unknown };
+      if (typeof data.detail === 'string' && data.detail.trim()) return data.detail;
+      if (Array.isArray(data.detail) && data.detail.length > 0) {
+        const first = data.detail[0] as { msg?: string; loc?: string[] };
+        if (first?.msg) {
+          const field = Array.isArray(first.loc) ? first.loc.join('.') : '';
+          return field ? `${field}: ${first.msg}` : first.msg;
+        }
+      }
+      if (typeof data.error === 'string' && data.error.trim()) return data.error;
+      if (typeof data.message === 'string' && data.message.trim()) return data.message;
+    } catch {
+      return text.slice(0, 220);
+    }
+  } catch {
+    return fallback;
+  }
+  return fallback;
+}
+
+function buildUnreachableMessage(apiBaseUrl: string): string {
+  const target = apiBaseUrl || 'the configured API server (relative /api)';
+  return `Unable to reach ${target}. Check that the Backend API URL in Server Settings is correct, CORS is enabled, and the server is awake.`;
+}
+
+export async function createAudioStoryJob(
+  apiBaseUrl: string,
+  payload: CreateJobPayload
+): Promise<CreateJobResponse> {
+  const base = normalizeApiUrl(apiBaseUrl);
+  const endpoint = `${base}/api/create-job`;
+
+  const formData = new FormData();
+  formData.append('book', payload.book);
+  formData.append('bgm', payload.bgm);
+  formData.append('source_lang', payload.sourceLang);
+  formData.append('target_lang', payload.targetLang);
+  formData.append('voice', payload.voice);
+  formData.append('mode', payload.mode);
+  formData.append('bgm_db', String(payload.bgmDb));
+  formData.append('preview', String(payload.preview));
+
+  let response: Response;
+  try {
+    response = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'x-passcode': payload.passcode,
+      },
+      body: formData,
+    });
+  } catch {
+    throw new StudioApiError(buildUnreachableMessage(base), { isNetworkError: true });
+  }
+
+  if (!response.ok) {
+    const detail = await extractErrorMessage(response);
+    if (response.status === 401 || response.status === 403) {
+      throw new StudioApiError(`Authentication failed: ${detail}`, { status: response.status });
+    }
+    throw new StudioApiError(detail, { status: response.status });
+  }
+
+  let data: unknown;
+  try {
+    data = await response.json();
+  } catch {
+    throw new StudioApiError('Backend returned an invalid JSON response when creating the job.', {
+      status: response.status,
+    });
+  }
+
+  const parsed = data as Partial<CreateJobResponse>;
+  if (!parsed || typeof parsed.job_id !== 'string' || !parsed.job_id.trim()) {
+    throw new StudioApiError('Backend response did not include a valid job_id.', {
+      status: response.status,
+    });
+  }
+
+  return { job_id: parsed.job_id.trim() };
+}
+
+const VALID_STATUSES: ReadonlySet<JobStatusValue> = new Set([
+  'queued',
+  'extracting',
+  'processing',
+  'mixing',
+  'completed',
+  'failed',
+]);
+
+export async function fetchJobStatus(
+  apiBaseUrl: string,
+  jobId: string,
+  signal?: AbortSignal
+): Promise<JobStatusResponse> {
+  const base = normalizeApiUrl(apiBaseUrl);
+  const endpoint = `${base}/api/status/${encodeURIComponent(jobId)}`;
+
+  let response: Response;
+  try {
+    response = await fetch(endpoint, {
+      method: 'GET',
+      signal,
+    });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      throw err;
+    }
+    throw new StudioApiError(buildUnreachableMessage(base), { isNetworkError: true });
+  }
+
+  if (!response.ok) {
+    const detail = await extractErrorMessage(response);
+    throw new StudioApiError(detail, { status: response.status });
+  }
+
+  let data: unknown;
+  try {
+    data = await response.json();
+  } catch {
+    throw new StudioApiError('Backend returned malformed JSON while checking job status.', {
+      status: response.status,
+    });
+  }
+
+  const parsed = data as Partial<JobStatusResponse>;
+  const status: JobStatusValue =
+    parsed.status && VALID_STATUSES.has(parsed.status) ? parsed.status : 'processing';
+
+  return {
+    status,
+    current: typeof parsed.current === 'number' && Number.isFinite(parsed.current) ? parsed.current : 0,
+    total: typeof parsed.total === 'number' && Number.isFinite(parsed.total) ? parsed.total : 0,
+    error: typeof parsed.error === 'string' ? parsed.error : undefined,
+  };
+}
+
+export function formatFileSize(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes < 0) return '0 B';
+  if (bytes < 1024) return `${bytes} B`;
+  const kb = bytes / 1024;
+  if (kb < 1024) return `${kb.toFixed(1)} KB`;
+  const mb = kb / 1024;
+  if (mb < 1024) return `${mb.toFixed(2)} MB`;
+  return `${(mb / 1024).toFixed(2)} GB`;
+}
+
+export function buildOutputFilename(bookName: string, targetLang: string, voice: string): string {
+  const stem = bookName
+    .replace(/\.[^.]+$/, '')
+    .replace(/[^a-zA-Z0-9_-]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 48);
+  const safeStem = stem || 'audiostory';
+  return `${safeStem}_${targetLang}_${voice.toLowerCase()}.mp3`;
+}

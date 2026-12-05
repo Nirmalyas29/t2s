@@ -1,0 +1,6 @@
+{
+  "name": "Indic Book-to-AudioStory Studio",
+  "description": "Convert books into multi-language Indian audiobooks with background music via an external FastAPI backend.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

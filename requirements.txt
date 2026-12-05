@@ -1,8 +1,0 @@
-fastapi
-uvicorn
-python-multipart
-httpx
-pydub
-pymupdf
-ebooklib
-beautifulsoup4
