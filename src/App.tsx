@@ -157,6 +157,14 @@ export default function App() {
     setIsApiOverridden(false);
   };
 
+  // Silently wake up the Render backend while the user configures their job
+  useEffect(() => {
+    if (!apiUrl) return;
+    const controller = new AbortController();
+    fetch(`${apiUrl}/`, { method: 'GET', signal: controller.signal }).catch(() => {});
+    return () => controller.abort();
+  }, [apiUrl]);
+
   const stopPolling = useCallback(() => {
     if (pollTimerRef.current !== null) {
       window.clearTimeout(pollTimerRef.current);
@@ -176,6 +184,8 @@ export default function App() {
     }
 
     let cancelled = false;
+    let consecutiveErrors = 0;
+    const MAX_TRANSIENT_RETRIES = 3;
 
     const runPoll = async () => {
       if (cancelled) return;
@@ -192,6 +202,7 @@ export default function App() {
 
         if (cancelled) return;
 
+        consecutiveErrors = 0;
         setJobStatus(statusData);
         setErrorMessage(null);
         setIsUnreachable(false);
@@ -207,6 +218,17 @@ export default function App() {
       } catch (err) {
         if (cancelled) return;
         if (err instanceof DOMException && err.name === 'AbortError') {
+          return;
+        }
+
+        const isTransient =
+          !(err instanceof StudioApiError) ||
+          err.isNetworkError ||
+          (err.status !== undefined && err.status >= 500);
+
+        if (isTransient && consecutiveErrors < MAX_TRANSIENT_RETRIES) {
+          consecutiveErrors += 1;
+          pollTimerRef.current = window.setTimeout(runPoll, POLL_INTERVAL_MS * 2);
           return;
         }
 
