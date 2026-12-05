@@ -1,5 +1,13 @@
 export type ProcessingMode = 'already_translated' | 'translate';
 
+export type OutputFormat = 'audio' | 'video';
+
+export type VisualStyle =
+  | 'Cinematic Devotional'
+  | 'Realistic Photography'
+  | 'Watercolor Illustration'
+  | 'Minimalist Modern';
+
 export type JobStatusValue =
   | 'queued'
   | 'extracting'
@@ -24,6 +32,8 @@ export interface CreateJobPayload {
   mode: ProcessingMode;
   bgmDb: number;
   preview: boolean;
+  outputFormat: OutputFormat;
+  visualStyle: VisualStyle;
   passcode: string;
 }
 
@@ -49,5 +59,7 @@ export interface ActiveJobMeta {
   mode: ProcessingMode;
   bgmDb: number;
   preview: boolean;
+  outputFormat: OutputFormat;
+  visualStyle: VisualStyle;
   startedAt: number;
 }

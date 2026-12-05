@@ -3,6 +3,8 @@ import {
   ChevronDown,
   Eye,
   EyeOff,
+  Film,
+  Headphones,
   Loader2,
   Lock,
   Play,
@@ -13,16 +15,25 @@ import {
 import {
   DEFAULT_BGM_DB,
   DEFAULT_MODE,
+  DEFAULT_OUTPUT_FORMAT,
   DEFAULT_PREVIEW_MODE,
   DEFAULT_SOURCE_LANG,
   DEFAULT_TARGET_LANG,
+  DEFAULT_VISUAL_STYLE,
   DEFAULT_VOICE,
   LANGUAGES,
   PROCESSING_MODES,
+  VISUAL_STYLES,
   formatLanguageLabel,
   getLanguageByCode,
 } from './data/languages';
-import type { ActiveJobMeta, JobStatusResponse, ProcessingMode } from './types/studio';
+import type {
+  ActiveJobMeta,
+  JobStatusResponse,
+  OutputFormat,
+  ProcessingMode,
+  VisualStyle,
+} from './types/studio';
 import {
   StudioApiError,
   clearApiUrlOverride,
@@ -60,6 +71,8 @@ export default function App() {
   const [bgmFile, setBgmFile] = useState<File | null>(null);
   const [bgmDb, setBgmDb] = useState<number>(DEFAULT_BGM_DB);
   const [preview, setPreview] = useState<boolean>(DEFAULT_PREVIEW_MODE);
+  const [outputFormat, setOutputFormat] = useState<OutputFormat>(DEFAULT_OUTPUT_FORMAT);
+  const [visualStyle, setVisualStyle] = useState<VisualStyle>(DEFAULT_VISUAL_STYLE);
   const [formValidationError, setFormValidationError] = useState<string | null>(null);
 
   // Job & polling state
@@ -220,6 +233,8 @@ export default function App() {
         mode,
         bgmDb,
         preview,
+        outputFormat,
+        visualStyle,
         passcode,
       });
 
@@ -239,6 +254,8 @@ export default function App() {
         mode,
         bgmDb,
         preview,
+        outputFormat,
+        visualStyle,
         startedAt: Date.now(),
       });
     } catch (err) {
@@ -481,14 +498,104 @@ export default function App() {
               </div>
             </fieldset>
 
-            {/* Section 3: Audio Mix & Access */}
+            {/* Section 3: Output Format, Audio Mix & Access */}
             <fieldset
               disabled={isBusy}
               className="border-t border-white/[0.07] pt-7 space-y-6"
             >
               <legend className="text-base font-semibold text-[#F4F4F6] font-display">
-                03. Mixing &amp; Access
+                03. Output, Mixing &amp; Access
               </legend>
+
+              {/* Output Format Selector */}
+              <div className="space-y-3">
+                <span
+                  id="output-format-label"
+                  className="block text-sm font-medium text-[#D4D4DC]"
+                >
+                  Output Format
+                </span>
+
+                <div
+                  role="radiogroup"
+                  aria-labelledby="output-format-label"
+                  className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-1 rounded-lg bg-[#101014] border border-white/[0.08]"
+                >
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={outputFormat === 'audio'}
+                    onClick={() => setOutputFormat('audio')}
+                    disabled={isBusy}
+                    className={`h-11 px-4 rounded-md text-sm font-medium inline-flex items-center justify-center gap-2 whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E59A3C] disabled:opacity-50 ${
+                      outputFormat === 'audio'
+                        ? 'bg-[#E59A3C]/16 text-[#F4F4F6] border border-[#E59A3C]/50'
+                        : 'text-[#A1A1AE] hover:text-[#F4F4F6] border border-transparent hover:bg-white/[0.03]'
+                    }`}
+                  >
+                    <Headphones
+                      className={`w-4 h-4 shrink-0 ${
+                        outputFormat === 'audio' ? 'text-[#E59A3C]' : 'text-[#7F7F8D]'
+                      }`}
+                      aria-hidden="true"
+                    />
+                    <span>Audio Story (.mp3)</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={outputFormat === 'video'}
+                    onClick={() => setOutputFormat('video')}
+                    disabled={isBusy}
+                    className={`h-11 px-4 rounded-md text-sm font-medium inline-flex items-center justify-center gap-2 whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E59A3C] disabled:opacity-50 ${
+                      outputFormat === 'video'
+                        ? 'bg-[#E59A3C]/16 text-[#F4F4F6] border border-[#E59A3C]/50'
+                        : 'text-[#A1A1AE] hover:text-[#F4F4F6] border border-transparent hover:bg-white/[0.03]'
+                    }`}
+                  >
+                    <Film
+                      className={`w-4 h-4 shrink-0 ${
+                        outputFormat === 'video' ? 'text-[#E59A3C]' : 'text-[#7F7F8D]'
+                      }`}
+                      aria-hidden="true"
+                    />
+                    <span>Reel Video 9:16 (.mp4)</span>
+                  </button>
+                </div>
+
+                {outputFormat === 'video' && (
+                  <div className="pt-2 space-y-2">
+                    <label
+                      htmlFor="visual-style"
+                      className="block text-sm font-medium text-[#D4D4DC]"
+                    >
+                      Visual Style
+                    </label>
+                    <div className="relative">
+                      <select
+                        id="visual-style"
+                        value={visualStyle}
+                        onChange={(e) => setVisualStyle(e.target.value as VisualStyle)}
+                        className="w-full h-11 pl-3.5 pr-10 rounded-lg bg-[#18181F] border border-white/[0.1] text-sm text-[#F4F4F6] appearance-none focus:outline-none focus:border-[#E59A3C] focus:ring-1 focus:ring-[#E59A3C] disabled:opacity-50 transition-colors"
+                      >
+                        {VISUAL_STYLES.map((styleName) => (
+                          <option key={styleName} value={styleName}>
+                            {styleName}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown
+                        className="w-4 h-4 text-[#8E8E9B] pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2"
+                        aria-hidden="true"
+                      />
+                    </div>
+                    <p className="text-xs text-[#A1A1AE]">
+                      Best for 30–60 sec Reels (auto-generates synced visuals &amp; transitions).
+                    </p>
+                  </div>
+                )}
+              </div>
 
               {/* BGM Volume Slider */}
               <div className="space-y-3">
@@ -659,6 +766,8 @@ export default function App() {
                 mode,
                 bgmDb,
                 preview,
+                outputFormat,
+                visualStyle,
                 bookName: bookFile?.name ?? null,
                 bgmName: bgmFile?.name ?? null,
               }}

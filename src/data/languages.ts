@@ -1,4 +1,4 @@
-import type { LanguageOption, ProcessingMode } from '../types/studio';
+import type { LanguageOption, OutputFormat, ProcessingMode, VisualStyle } from '../types/studio';
 
 export const DEFAULT_SOURCE_LANG = 'sa';
 export const DEFAULT_TARGET_LANG = 'hi';
@@ -6,6 +6,15 @@ export const DEFAULT_VOICE = 'Amit';
 export const DEFAULT_BGM_DB = -24;
 export const DEFAULT_PREVIEW_MODE = true;
 export const DEFAULT_MODE: ProcessingMode = 'translate';
+export const DEFAULT_OUTPUT_FORMAT: OutputFormat = 'audio';
+export const DEFAULT_VISUAL_STYLE: VisualStyle = 'Cinematic Devotional';
+
+export const VISUAL_STYLES: readonly VisualStyle[] = [
+  'Cinematic Devotional',
+  'Realistic Photography',
+  'Watercolor Illustration',
+  'Minimalist Modern',
+] as const;
 
 export const LANGUAGES: readonly LanguageOption[] = [
   { code: 'hi', name: 'Hindi', nativeName: 'हिन्दी', voices: ['Amit', 'Kavya', 'Suhani'] },

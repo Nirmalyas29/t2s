@@ -3,13 +3,21 @@ import {
   AlertCircle,
   CheckCircle2,
   Download,
+  Film,
   Headphones,
   Loader2,
   RefreshCw,
   RotateCcw,
   Settings2,
 } from 'lucide-react';
-import type { ActiveJobMeta, JobStatusResponse, JobStatusValue, ProcessingMode } from '../types/studio';
+import type {
+  ActiveJobMeta,
+  JobStatusResponse,
+  JobStatusValue,
+  OutputFormat,
+  ProcessingMode,
+  VisualStyle,
+} from '../types/studio';
 import { formatLanguageShort } from '../data/languages';
 import { buildOutputFilename, getDownloadUrl } from '../utils/api';
 
@@ -29,6 +37,8 @@ interface ProductionMonitorProps {
     mode: ProcessingMode;
     bgmDb: number;
     preview: boolean;
+    outputFormat: OutputFormat;
+    visualStyle: VisualStyle;
     bookName: string | null;
     bgmName: string | null;
   };
@@ -45,7 +55,7 @@ const PIPELINE_STAGES: readonly StageDescriptor[] = [
   { key: 'extracting', label: 'Extracting', detail: 'Parsing book chapters and text chunks' },
   { key: 'processing', label: 'Processing', detail: 'Translating & synthesizing narrator voice' },
   { key: 'mixing', label: 'Mixing', detail: 'Ducking and mastering BGM audio bed' },
-  { key: 'completed', label: 'Completed', detail: 'MP3 ready for playback and download' },
+  { key: 'completed', label: 'Completed', detail: 'Output file ready for playback and download' },
 ];
 
 const STAGE_ORDER: Record<JobStatusValue, number> = {
@@ -150,12 +160,18 @@ export function ProductionMonitor({
       ? 100
       : 0;
 
+  const isVideoJob = activeJob?.outputFormat === 'video';
   const downloadUrl = activeJob ? getDownloadUrl(activeJob.apiBaseUrl, activeJob.jobId) : '';
   const downloadFilename = activeJob
-    ? buildOutputFilename(activeJob.bookName, activeJob.targetLang, activeJob.voice)
+    ? buildOutputFilename(
+        activeJob.bookName,
+        activeJob.targetLang,
+        activeJob.voice,
+        activeJob.outputFormat
+      )
     : 'audiostory.mp3';
 
-  const handleDownloadMp3 = async () => {
+  const handleDownloadOutput = async () => {
     if (!downloadUrl) return;
     setIsDownloading(true);
     try {
@@ -219,6 +235,20 @@ export function ProductionMonitor({
               </dd>
             </div>
             <div className="flex items-baseline justify-between gap-4">
+              <dt className="text-[#8E8E9B]">Output Format</dt>
+              <dd className="text-[#F4F4F6] font-medium">
+                {draftSummary.outputFormat === 'video'
+                  ? 'Reel Video 9:16 (.mp4)'
+                  : 'Audio Story (.mp3)'}
+              </dd>
+            </div>
+            {draftSummary.outputFormat === 'video' && (
+              <div className="flex items-baseline justify-between gap-4">
+                <dt className="text-[#8E8E9B]">Visual Style</dt>
+                <dd className="text-[#F4F4F6] text-right">{draftSummary.visualStyle}</dd>
+              </div>
+            )}
+            <div className="flex items-baseline justify-between gap-4">
               <dt className="text-[#8E8E9B]">BGM Mix Level</dt>
               <dd className="font-mono tabular-nums text-[#F4F4F6]">{draftSummary.bgmDb} dB</dd>
             </div>
@@ -239,8 +269,17 @@ export function ProductionMonitor({
 
         <div className="border-t border-white/[0.07] pt-5">
           <div className="flex items-center gap-3 text-sm text-[#A1A1AE]">
-            <Headphones className="w-4 h-4 text-[#E59A3C] shrink-0" aria-hidden="true" />
-            <span>Output player and MP3 download appear here once mixing completes.</span>
+            {draftSummary.outputFormat === 'video' ? (
+              <>
+                <Film className="w-4 h-4 text-[#E59A3C] shrink-0" aria-hidden="true" />
+                <span>9:16 Reel preview and MP4 download appear here once rendering completes.</span>
+              </>
+            ) : (
+              <>
+                <Headphones className="w-4 h-4 text-[#E59A3C] shrink-0" aria-hidden="true" />
+                <span>Output player and MP3 download appear here once mixing completes.</span>
+              </>
+            )}
           </div>
         </div>
       </aside>
@@ -326,7 +365,9 @@ export function ProductionMonitor({
         <div className="min-w-0">
           <h2 className="text-lg font-semibold text-[#F4F4F6]">
             {isCompleted
-              ? 'Audio Story Ready'
+              ? isVideoJob
+                ? 'Reel Video Ready'
+                : 'Audio Story Ready'
               : isFailed
                 ? 'Production Halted'
                 : 'Production In Progress'}
@@ -358,6 +399,8 @@ export function ProductionMonitor({
           <span>{formatLanguageShort(activeJob.targetLang)}</span>
           <span aria-hidden="true">·</span>
           <span>Voice: {activeJob.voice}</span>
+          <span aria-hidden="true">·</span>
+          <span>{isVideoJob ? `Reel 9:16 (${activeJob.visualStyle})` : 'Audio (.mp3)'}</span>
           <span aria-hidden="true">·</span>
           <span className="font-mono tabular-nums">{activeJob.bgmDb} dB</span>
           {activeJob.preview && (
@@ -461,7 +504,7 @@ export function ProductionMonitor({
         </div>
       )}
 
-      {/* Completed Audio Output Player & Download */}
+      {/* Completed Output Player & Download */}
       {isCompleted && activeJob && (
         <div className="border-t border-white/[0.08] pt-5 space-y-4">
           <div className="rounded-lg bg-[#0F0F13] border border-white/[0.08] p-4 space-y-3">
@@ -469,23 +512,39 @@ export function ProductionMonitor({
               <span className="font-medium text-[#F4F4F6] truncate" title={activeJob.bookName}>
                 {activeJob.bookName}
               </span>
-              <span className="font-mono shrink-0">MP3 Audio</span>
+              <span className="font-mono shrink-0">
+                {isVideoJob ? 'MP4 Reel (9:16)' : 'MP3 Audio'}
+              </span>
             </div>
 
-            <audio
-              controls
-              preload="metadata"
-              src={downloadUrl}
-              className="w-full h-11"
-            >
-              Your browser does not support HTML5 audio playback.
-            </audio>
+            {isVideoJob ? (
+              <div className="w-full max-w-[270px] mx-auto aspect-[9/16] rounded-lg overflow-hidden bg-black border border-white/[0.08]">
+                <video
+                  controls
+                  playsInline
+                  preload="metadata"
+                  src={downloadUrl}
+                  className="w-full h-full object-contain"
+                >
+                  Your browser does not support HTML5 video playback.
+                </video>
+              </div>
+            ) : (
+              <audio
+                controls
+                preload="metadata"
+                src={downloadUrl}
+                className="w-full h-11"
+              >
+                Your browser does not support HTML5 audio playback.
+              </audio>
+            )}
           </div>
 
           <div className="flex flex-col sm:flex-row gap-3">
             <button
               type="button"
-              onClick={handleDownloadMp3}
+              onClick={handleDownloadOutput}
               disabled={isDownloading}
               className="flex-1 h-11 px-5 rounded-lg bg-[#E59A3C] hover:bg-[#EEAA54] text-[#0C0C0E] text-sm font-semibold transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E59A3C] focus-visible:ring-offset-2 focus-visible:ring-offset-[#141418]"
             >
@@ -494,7 +553,15 @@ export function ProductionMonitor({
               ) : (
                 <Download className="w-4 h-4" aria-hidden="true" />
               )}
-              <span>{isDownloading ? 'Preparing MP3…' : 'Download MP3'}</span>
+              <span>
+                {isDownloading
+                  ? isVideoJob
+                    ? 'Preparing MP4…'
+                    : 'Preparing MP3…'
+                  : isVideoJob
+                    ? 'Download Reel (.mp4)'
+                    : 'Download MP3'}
+              </span>
             </button>
 
             <button

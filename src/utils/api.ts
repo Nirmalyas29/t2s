@@ -3,6 +3,7 @@ import type {
   CreateJobResponse,
   JobStatusResponse,
   JobStatusValue,
+  OutputFormat,
 } from '../types/studio';
 
 const API_URL_STORAGE_KEY = 'indic_audiostory_api_url';
@@ -111,6 +112,8 @@ export async function createAudioStoryJob(
   formData.append('mode', payload.mode);
   formData.append('bgm_db', String(payload.bgmDb));
   formData.append('preview', String(payload.preview));
+  formData.append('output_format', payload.outputFormat);
+  formData.append('visual_style', payload.visualStyle);
 
   let response: Response;
   try {
@@ -218,12 +221,20 @@ export function formatFileSize(bytes: number): string {
   return `${(mb / 1024).toFixed(2)} GB`;
 }
 
-export function buildOutputFilename(bookName: string, targetLang: string, voice: string): string {
+export function buildOutputFilename(
+  bookName: string,
+  targetLang: string,
+  voice: string,
+  outputFormat: OutputFormat = 'audio'
+): string {
   const stem = bookName
     .replace(/\.[^.]+$/, '')
     .replace(/[^a-zA-Z0-9_-]+/g, '_')
     .replace(/^_+|_+$/g, '')
     .slice(0, 48);
   const safeStem = stem || 'audiostory';
+  if (outputFormat === 'video') {
+    return `${safeStem}_${targetLang}_${voice.toLowerCase()}_reel.mp4`;
+  }
   return `${safeStem}_${targetLang}_${voice.toLowerCase()}.mp3`;
 }
