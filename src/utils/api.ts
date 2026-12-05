@@ -4,6 +4,7 @@ import type {
   JobStatusResponse,
   JobStatusValue,
   OutputFormat,
+  StoryboardScene,
 } from '../types/studio';
 
 const API_URL_STORAGE_KEY = 'indic_audiostory_api_url';
@@ -321,4 +322,153 @@ export async function generateAiScript(
     throw new StudioApiError('Backend did not return a valid script.', { status: response.status });
   }
   return data.script.trim();
+}
+
+export function getBgmPreviewUrl(apiBaseUrl: string, presetId: string): string {
+  const base = normalizeApiUrl(apiBaseUrl);
+  return `${base}/api/bgm-preview/${encodeURIComponent(presetId)}`;
+}
+
+export function resolveSceneImageUrl(apiBaseUrl: string, imageUrl: string): string {
+  if (!imageUrl) return '';
+  if (imageUrl.startsWith('http://') || imageUrl.startsWith('https://')) return imageUrl;
+  const base = normalizeApiUrl(apiBaseUrl);
+  return `${base}${imageUrl.startsWith('/') ? '' : '/'}${imageUrl}`;
+}
+
+export async function previewNarratorVoice(
+  apiBaseUrl: string,
+  params: { voice: string; targetLang: string; passcode: string }
+): Promise<string> {
+  const base = normalizeApiUrl(apiBaseUrl);
+  const res = await fetch(`${base}/api/preview-voice`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-passcode': params.passcode,
+    },
+    body: JSON.stringify({ voice: params.voice, target_lang: params.targetLang }),
+  });
+  if (!res.ok) {
+    throw new StudioApiError(await extractErrorMessage(res), { status: res.status });
+  }
+  const blob = await res.blob();
+  return URL.createObjectURL(blob);
+}
+
+export async function draftStoryboard(
+  apiBaseUrl: string,
+  params: {
+    scriptText: string;
+    targetLang: string;
+    voice: string;
+    mode: string;
+    reelTone: string;
+    visualStyle: string;
+    aspectRatio: string;
+    enableSfx: boolean;
+    preview: boolean;
+    passcode: string;
+  }
+): Promise<{ draft_id: string; scenes: StoryboardScene[] }> {
+  const base = normalizeApiUrl(apiBaseUrl);
+  let res: Response;
+  try {
+    res = await fetch(`${base}/api/draft-storyboard`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-passcode': params.passcode,
+      },
+      body: JSON.stringify({
+        script_text: params.scriptText,
+        target_lang: params.targetLang,
+        voice: params.voice,
+        mode: params.mode,
+        reel_tone: params.reelTone,
+        visual_style: params.visualStyle,
+        aspect_ratio: params.aspectRatio,
+        enable_sfx: params.enableSfx,
+        preview: params.preview,
+      }),
+    });
+  } catch {
+    throw new StudioApiError(buildUnreachableMessage(base), { isNetworkError: true });
+  }
+  if (!res.ok) {
+    throw new StudioApiError(await extractErrorMessage(res), { status: res.status });
+  }
+  return (await res.json()) as { draft_id: string; scenes: StoryboardScene[] };
+}
+
+export async function regenerateSceneVisual(
+  apiBaseUrl: string,
+  params: { draftId: string; prompt: string; aspectRatio: string; passcode: string }
+): Promise<{ image_file: string; image_url: string }> {
+  const base = normalizeApiUrl(apiBaseUrl);
+  const res = await fetch(`${base}/api/regenerate-scene-image`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-passcode': params.passcode,
+    },
+    body: JSON.stringify({
+      draft_id: params.draftId,
+      prompt: params.prompt,
+      aspect_ratio: params.aspectRatio,
+    }),
+  });
+  if (!res.ok) {
+    throw new StudioApiError(await extractErrorMessage(res), { status: res.status });
+  }
+  return (await res.json()) as { image_file: string; image_url: string };
+}
+
+export async function renderStoryboardJob(
+  apiBaseUrl: string,
+  params: {
+    scenes: StoryboardScene[];
+    targetLang: string;
+    bgmPreset: string;
+    bgmFile?: File | null;
+    bgmDb: number;
+    outputFormat: OutputFormat;
+    reelTone: string;
+    enableSfx: boolean;
+    burnSubtitles: boolean;
+    aspectRatio: string;
+    captionStyle: string;
+    passcode: string;
+  }
+): Promise<CreateJobResponse> {
+  const base = normalizeApiUrl(apiBaseUrl);
+  const formData = new FormData();
+  formData.append('scenes_json', JSON.stringify(params.scenes));
+  formData.append('target_lang', params.targetLang);
+  formData.append('bgm_preset', params.bgmPreset);
+  if (params.bgmFile) {
+    formData.append('bgm', params.bgmFile);
+  }
+  formData.append('bgm_db', String(params.bgmDb));
+  formData.append('output_format', params.outputFormat);
+  formData.append('reel_tone', params.reelTone);
+  formData.append('enable_sfx', String(params.enableSfx));
+  formData.append('burn_subtitles', String(params.burnSubtitles));
+  formData.append('aspect_ratio', params.aspectRatio);
+  formData.append('caption_style', params.captionStyle);
+
+  let res: Response;
+  try {
+    res = await fetch(`${base}/api/render-storyboard`, {
+      method: 'POST',
+      headers: { 'x-passcode': params.passcode },
+      body: formData,
+    });
+  } catch {
+    throw new StudioApiError(buildUnreachableMessage(base), { isNetworkError: true });
+  }
+  if (!res.ok) {
+    throw new StudioApiError(await extractErrorMessage(res), { status: res.status });
+  }
+  return (await res.json()) as CreateJobResponse;
 }

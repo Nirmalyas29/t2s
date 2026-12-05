@@ -36,6 +36,35 @@ export interface LanguageOption {
   voices: readonly string[];
 }
 
+export interface StoryboardScene {
+  id: string;
+  text: string;
+  caption: string;
+  voice: string;
+  sfx_cue: string;
+  visual_prompt: string;
+  image_file: string;
+  image_url: string;
+}
+
+export interface SavedProject {
+  id: string;
+  title: string;
+  updatedAt: number;
+  draftId: string;
+  scriptText: string;
+  scenes: StoryboardScene[];
+  targetLang: string;
+  voice: string;
+  reelTone: ReelTone;
+  visualStyle: VisualStyle;
+  aspectRatio: AspectRatio;
+  captionStyle: CaptionStyle;
+  outputFormat: OutputFormat;
+  bgmPreset: string;
+  bgmDb: number;
+}
+
 export interface CreateJobPayload {
   book?: File | null;
   scriptText?: string;
@@ -65,9 +94,7 @@ export interface JobStatusResponse {
   current: number;
   total: number;
   error?: string;
-  /** True once the backend has written the Hinglish .srt captions (GET /api/download-srt/{job_id}). */
   hasSrt?: boolean;
-  /** Sound-effect cues the backend placed in the mix, e.g. ["laugh", "vine_boom"]. */
   sfxUsed?: string[];
 }
 

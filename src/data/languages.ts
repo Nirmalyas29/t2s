@@ -131,3 +131,26 @@ export const CAPTION_STYLES: readonly { value: CaptionStyle; label: string }[] =
   { value: 'neon_cyan', label: 'Neon Cyan' },
   { value: 'minimal_clean', label: 'Minimal Clean' },
 ] as const;
+
+export const BGM_PRESETS: readonly { id: string; label: string; mood: string }[] = [
+  { id: 'upbeat_comedy', label: 'Upbeat Comedy', mood: 'Playful, bouncy rhythm' },
+  { id: 'warm_story', label: 'Warm Storytelling', mood: 'Gentle, cozy acoustic pad' },
+  { id: 'inspiring_rise', label: 'Inspiring Rise', mood: 'Uplifting motivational swell' },
+  { id: 'lofi_chill', label: 'Lo-Fi Chill', mood: 'Smooth, relaxed lo-fi hum' },
+  { id: 'serene_devotional', label: 'Serene Devotional', mood: 'Calm tanpura-style drone' },
+  { id: 'none', label: 'No Background Music', mood: 'Voice & SFX only' },
+] as const;
+
+export const SFX_OPTIONS: readonly { value: string; label: string }[] = [
+  { value: 'none', label: 'No SFX' },
+  { value: 'what_meme', label: 'What?! (Meme Twist)' },
+  { value: 'ki_kore', label: 'Ki Kore?! (Blunder)' },
+  { value: 'yeah_boy', label: 'Yeah Boy (Win / Hype)' },
+  { value: 'vine_boom', label: 'Vine Boom' },
+  { value: 'rimshot', label: 'Rimshot (Punchline)' },
+  { value: 'shock', label: 'Shock' },
+  { value: 'bruh', label: 'Bruh' },
+  { value: 'applause', label: 'Applause' },
+  { value: 'wow', label: 'Wow' },
+  { value: 'pop', label: 'Pop' },
+] as const;

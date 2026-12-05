@@ -46,7 +46,6 @@ interface ProductionMonitorProps {
     outputFormat: OutputFormat;
     visualStyle: VisualStyle;
     reelTone?: ReelTone;
-    aspectRatio?: AspectRatio;
     bookName: string | null;
     bgmName: string | null;
   };
