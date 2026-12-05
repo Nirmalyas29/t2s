@@ -26,6 +26,10 @@ import {
   DEFAULT_MODE,
   DEFAULT_OUTPUT_FORMAT,
   DEFAULT_PREVIEW_MODE,
+  ASPECT_RATIOS,
+  CAPTION_STYLES,
+  DEFAULT_ASPECT_RATIO,
+  DEFAULT_CAPTION_STYLE,
   DEFAULT_REEL_TONE,
   DEFAULT_SOURCE_LANG,
   DEFAULT_TARGET_LANG,
@@ -41,6 +45,8 @@ import {
 } from './data/languages';
 import type {
   ActiveJobMeta,
+  AspectRatio,
+  CaptionStyle,
   JobStatusResponse,
   OutputFormat,
   ProcessingMode,
@@ -51,6 +57,7 @@ import {
   StudioApiError,
   clearApiUrlOverride,
   createAudioStoryJob,
+  generateAiScript,
   fetchJobStatus,
   loadSavedApiUrl,
   saveApiUrlOverride,
@@ -97,6 +104,14 @@ export default function App() {
   const [reelTone, setReelTone] = useState<ReelTone>(DEFAULT_REEL_TONE);
   const [enableSfx, setEnableSfx] = useState<boolean>(true);
   const [burnSubtitles, setBurnSubtitles] = useState<boolean>(true);
+  const [aspectRatio, setAspectRatio] = useState<AspectRatio>(DEFAULT_ASPECT_RATIO);
+  const [captionStyle, setCaptionStyle] = useState<CaptionStyle>(DEFAULT_CAPTION_STYLE);
+  const [scriptSource, setScriptSource] = useState<'file' | 'text'>('file');
+  const [scriptText, setScriptText] = useState<string>('');
+  const [aiIdea, setAiIdea] = useState<string>('');
+  const [aiDurationSec, setAiDurationSec] = useState<number>(35);
+  const [isGeneratingScript, setIsGeneratingScript] = useState<boolean>(false);
+  const [scriptGenError, setScriptGenError] = useState<string | null>(null);
   const [formValidationError, setFormValidationError] = useState<string | null>(null);
 
   // Job & polling state
@@ -265,12 +280,46 @@ export default function App() {
     setIsUnreachable(false);
   };
 
+  const handleGenerateScript = async () => {
+    setScriptGenError(null);
+    if (!aiIdea.trim()) {
+      setScriptGenError('Type a short topic or idea first.');
+      return;
+    }
+    if (!passcode.trim()) {
+      setScriptGenError('Enter your Team Passcode in Step 5 first so the server can generate a script.');
+      return;
+    }
+    setIsGeneratingScript(true);
+    try {
+      const generated = await generateAiScript(apiUrl, {
+        idea: aiIdea.trim(),
+        targetLang,
+        reelTone,
+        durationSec: aiDurationSec,
+        passcode,
+      });
+      setScriptText(generated);
+      setMode('already_translated');
+      setFormValidationError(null);
+    } catch (err) {
+      setScriptGenError(err instanceof Error ? err.message : 'Failed to generate script.');
+    } finally {
+      setIsGeneratingScript(false);
+    }
+  };
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setFormValidationError(null);
 
-    if (!bookFile) {
-      setFormValidationError('Please upload a book file (.json, .pdf, .epub, or .txt) first.');
+    const hasScript = scriptSource === 'file' ? Boolean(bookFile) : Boolean(scriptText.trim());
+    if (!hasScript) {
+      setFormValidationError(
+        scriptSource === 'file'
+          ? 'Please upload a script file (.json, .pdf, .epub, or .txt) first.'
+          : 'Please paste your script or generate one from an idea first.'
+      );
       return;
     }
     if (!bgmFile) {
@@ -292,7 +341,8 @@ export default function App() {
 
     try {
       const { job_id } = await createAudioStoryJob(apiUrl, {
-        book: bookFile,
+        book: scriptSource === 'file' ? bookFile : null,
+        scriptText: scriptSource === 'text' ? scriptText : '',
         bgm: bgmFile,
         sourceLang,
         targetLang,
@@ -305,6 +355,8 @@ export default function App() {
         reelTone,
         enableSfx: enableSfx && REEL_TONE_DETAILS[reelTone].allowsSfx,
         burnSubtitles,
+        aspectRatio,
+        captionStyle,
         passcode,
       });
 
@@ -316,8 +368,10 @@ export default function App() {
       setActiveJob({
         jobId: job_id,
         apiBaseUrl: apiUrl,
-        bookName: bookFile.name,
+        bookName: scriptSource === 'file' && bookFile ? bookFile.name : 'AI_Script.txt',
         bgmName: bgmFile.name,
+        aspectRatio,
+        captionStyle,
         sourceLang,
         targetLang,
         voice,
@@ -420,23 +474,90 @@ export default function App() {
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
           <form onSubmit={handleSubmit} noValidate className="lg:col-span-7 space-y-5">
-            {/* Step 1: Files */}
-            <StepCard step={1} title="Upload your files" description="Your script and the background music to mix under the voice." disabled={isBusy}>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <FileDropzone
-                  id="book-file-input"
-                  label="Script / Book"
-                  kind="book"
-                  accept=".json,.pdf,.epub,.txt"
-                  allowedExtensions={BOOK_EXTENSIONS}
-                  formatHint=".json, .pdf, .epub, .txt"
-                  file={bookFile}
-                  onFileSelect={(file) => {
-                    setBookFile(file);
-                    setFormValidationError(null);
-                  }}
-                  disabled={isBusy}
-                />
+            {/* Step 1: Script & Music */}
+            <StepCard step={1} title="Script & background music" description="Upload a file, paste your script, or draft one from a 1-line idea with AI." disabled={isBusy}>
+              <div className="inline-flex p-1 rounded-lg bg-[#101014] border border-white/[0.08]">
+                <button
+                  type="button"
+                  onClick={() => setScriptSource('file')}
+                  className={`h-8 px-3.5 rounded-md text-xs font-medium transition-colors ${
+                    scriptSource === 'file' ? 'bg-[#E59A3C]/20 text-[#F4F4F6] border border-[#E59A3C]/50' : 'text-[#A1A1AE] hover:text-[#F4F4F6]'
+                  }`}
+                >
+                  Upload File
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setScriptSource('text')}
+                  className={`h-8 px-3.5 rounded-md text-xs font-medium transition-colors ${
+                    scriptSource === 'text' ? 'bg-[#E59A3C]/20 text-[#F4F4F6] border border-[#E59A3C]/50' : 'text-[#A1A1AE] hover:text-[#F4F4F6]'
+                  }`}
+                >
+                  Write / AI Idea
+                </button>
+              </div>
+
+              {scriptSource === 'text' && (
+                <div className="space-y-3 rounded-lg bg-[#101014] border border-white/[0.08] p-4">
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <input
+                      type="text"
+                      value={aiIdea}
+                      onChange={(e) => setAiIdea(e.target.value)}
+                      placeholder="Idea: e.g. Funny 30-sec skit about Kolkata traffic..."
+                      className="flex-1 h-10 px-3 rounded-lg bg-[#18181F] border border-white/[0.1] text-sm text-[#F4F4F6] placeholder:text-[#636370] focus:outline-none focus:border-[#E59A3C]"
+                    />
+                    <select
+                      value={aiDurationSec}
+                      onChange={(e) => setAiDurationSec(Number(e.target.value))}
+                      aria-label="Script length"
+                      className="h-10 px-2.5 rounded-lg bg-[#18181F] border border-white/[0.1] text-xs text-[#F4F4F6] focus:outline-none focus:border-[#E59A3C]"
+                    >
+                      <option value={30}>30 sec</option>
+                      <option value={45}>45 sec</option>
+                      <option value={60}>60 sec</option>
+                    </select>
+                    <button
+                      type="button"
+                      onClick={handleGenerateScript}
+                      disabled={isGeneratingScript || isBusy}
+                      className="h-10 px-4 rounded-lg bg-[#E59A3C] hover:bg-[#EEAA54] text-[#0C0C0E] text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-50"
+                    >
+                      {isGeneratingScript ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+                      <span>{isGeneratingScript ? 'Drafting…' : 'Draft Script'}</span>
+                    </button>
+                  </div>
+                  {scriptGenError && <p className="text-xs text-[#FCA5A5]">{scriptGenError}</p>}
+                  <textarea
+                    rows={5}
+                    value={scriptText}
+                    onChange={(e) => {
+                      setScriptText(e.target.value);
+                      setFormValidationError(null);
+                    }}
+                    placeholder="Paste your narration script here, or click Draft Script above..."
+                    className="w-full p-3 rounded-lg bg-[#18181F] border border-white/[0.1] text-sm text-[#F4F4F6] placeholder:text-[#636370] focus:outline-none focus:border-[#E59A3C] resize-y"
+                  />
+                </div>
+              )}
+
+              <div className={`grid grid-cols-1 ${scriptSource === 'file' ? 'sm:grid-cols-2' : ''} gap-4`}>
+                {scriptSource === 'file' && (
+                  <FileDropzone
+                    id="book-file-input"
+                    label="Script / Book"
+                    kind="book"
+                    accept=".json,.pdf,.epub,.txt"
+                    allowedExtensions={BOOK_EXTENSIONS}
+                    formatHint=".json, .pdf, .epub, .txt"
+                    file={bookFile}
+                    onFileSelect={(file) => {
+                      setBookFile(file);
+                      setFormValidationError(null);
+                    }}
+                    disabled={isBusy}
+                  />
+                )}
                 <FileDropzone
                   id="bgm-file-input"
                   label="Background Music"
@@ -536,6 +657,28 @@ export default function App() {
                       </button>
                     ))}
                   </div>
+
+                  <span id="aspect-ratio-label" className="block text-sm font-medium text-[#D4D4DC] mt-5 mb-2.5">
+                    Aspect ratio
+                  </span>
+                  <div role="radiogroup" aria-labelledby="aspect-ratio-label" className="flex flex-wrap gap-2">
+                    {ASPECT_RATIOS.map((ar) => (
+                      <button
+                        key={ar.value}
+                        type="button"
+                        role="radio"
+                        aria-checked={aspectRatio === ar.value}
+                        onClick={() => setAspectRatio(ar.value)}
+                        className={`h-9 px-3.5 rounded-full text-[13px] font-medium border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E59A3C] ${
+                          aspectRatio === ar.value
+                            ? 'border-[#E59A3C]/70 bg-[#E59A3C]/15 text-[#F4F4F6]'
+                            : 'border-white/[0.1] text-[#A1A1AE] hover:text-[#F4F4F6] hover:border-white/[0.22]'
+                        }`}
+                      >
+                        {ar.label} <span className="text-[11px] opacity-70">· {ar.hint}</span>
+                      </button>
+                    ))}
+                  </div>
                 </div>
               )}
             </StepCard>
@@ -583,6 +726,31 @@ export default function App() {
                     label="Burned-in captions"
                     description="Animated Hinglish captions on the video. You can still download the .srt file."
                   />
+                )}
+                {isVideo && burnSubtitles && (
+                  <div className="pt-1">
+                    <span id="caption-style-label" className="block text-xs font-medium text-[#A1A1AE] mb-2">
+                      Caption style
+                    </span>
+                    <div role="radiogroup" aria-labelledby="caption-style-label" className="flex flex-wrap gap-2">
+                      {CAPTION_STYLES.map((cs) => (
+                        <button
+                          key={cs.value}
+                          type="button"
+                          role="radio"
+                          aria-checked={captionStyle === cs.value}
+                          onClick={() => setCaptionStyle(cs.value)}
+                          className={`h-8 px-3 rounded-full text-xs font-medium border transition-colors ${
+                            captionStyle === cs.value
+                              ? 'border-[#E59A3C]/70 bg-[#E59A3C]/15 text-[#F4F4F6]'
+                              : 'border-white/[0.1] text-[#A1A1AE] hover:text-[#F4F4F6]'
+                          }`}
+                        >
+                          {cs.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 )}
               </div>
             </StepCard>
@@ -733,7 +901,8 @@ export default function App() {
                 outputFormat,
                 visualStyle,
                 reelTone,
-                bookName: bookFile?.name ?? null,
+                aspectRatio,
+                bookName: scriptSource === 'file' ? (bookFile?.name ?? null) : (scriptText.trim() ? 'AI_Script.txt' : null),
                 bgmName: bgmFile?.name ?? null,
               }}
             />

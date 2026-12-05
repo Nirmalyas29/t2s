@@ -18,6 +18,7 @@ import type {
   ActiveJobMeta,
   JobStatusResponse,
   JobStatusValue,
+  AspectRatio,
   OutputFormat,
   ProcessingMode,
   ReelTone,
@@ -45,6 +46,7 @@ interface ProductionMonitorProps {
     outputFormat: OutputFormat;
     visualStyle: VisualStyle;
     reelTone?: ReelTone;
+    aspectRatio?: AspectRatio;
     bookName: string | null;
     bgmName: string | null;
   };
@@ -492,7 +494,15 @@ export function ProductionMonitor({
       {isCompleted && (
         <div className="space-y-4">
           {isVideoJob ? (
-            <div className="w-full max-w-[270px] mx-auto aspect-[9/16] rounded-xl overflow-hidden bg-black border border-white/[0.08]">
+            <div
+              className={`w-full mx-auto rounded-xl overflow-hidden bg-black border border-white/[0.08] ${
+                activeJob?.aspectRatio === '16:9'
+                  ? 'aspect-video max-w-full'
+                  : activeJob?.aspectRatio === '1:1'
+                    ? 'aspect-square max-w-[320px]'
+                    : 'aspect-[9/16] max-w-[270px]'
+              }`}
+            >
               <video controls playsInline preload="metadata" src={downloadUrl} className="w-full h-full object-contain">
                 Your browser does not support HTML5 video playback.
               </video>

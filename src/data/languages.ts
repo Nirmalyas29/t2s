@@ -1,4 +1,4 @@
-import type { LanguageOption, OutputFormat, ProcessingMode, ReelTone, VisualStyle } from '../types/studio';
+import type { AspectRatio, CaptionStyle, LanguageOption, OutputFormat, ProcessingMode, ReelTone, VisualStyle } from '../types/studio';
 
 export const DEFAULT_SOURCE_LANG = 'sa';
 export const DEFAULT_TARGET_LANG = 'hi';
@@ -114,3 +114,20 @@ export const REEL_TONE_DETAILS: Record<ReelTone, ReelToneDetail> = {
     allowsSfx: false,
   },
 };
+
+export const DEFAULT_ASPECT_RATIO: AspectRatio = '9:16';
+
+export const ASPECT_RATIOS: readonly { value: AspectRatio; label: string; hint: string }[] = [
+  { value: '9:16', label: '9:16 Vertical', hint: 'Reels & Shorts' },
+  { value: '16:9', label: '16:9 Widescreen', hint: 'YouTube' },
+  { value: '1:1', label: '1:1 Square', hint: 'Feed Posts' },
+] as const;
+
+export const DEFAULT_CAPTION_STYLE: CaptionStyle = 'yellow_pop';
+
+export const CAPTION_STYLES: readonly { value: CaptionStyle; label: string }[] = [
+  { value: 'yellow_pop', label: 'Yellow Pop' },
+  { value: 'white_box', label: 'White Box' },
+  { value: 'neon_cyan', label: 'Neon Cyan' },
+  { value: 'minimal_clean', label: 'Minimal Clean' },
+] as const;

@@ -2,6 +2,10 @@ export type ProcessingMode = 'already_translated' | 'translate';
 
 export type OutputFormat = 'audio' | 'video';
 
+export type AspectRatio = '9:16' | '16:9' | '1:1';
+
+export type CaptionStyle = 'yellow_pop' | 'white_box' | 'neon_cyan' | 'minimal_clean';
+
 export type VisualStyle =
   | '2D Indian Cartoon'
   | 'Vibrant Comic Strip'
@@ -33,7 +37,8 @@ export interface LanguageOption {
 }
 
 export interface CreateJobPayload {
-  book: File;
+  book?: File | null;
+  scriptText?: string;
   bgm: File;
   sourceLang: string;
   targetLang: string;
@@ -46,6 +51,8 @@ export interface CreateJobPayload {
   reelTone: ReelTone;
   enableSfx?: boolean;
   burnSubtitles?: boolean;
+  aspectRatio?: AspectRatio;
+  captionStyle?: CaptionStyle;
   passcode: string;
 }
 
@@ -78,5 +85,7 @@ export interface ActiveJobMeta {
   outputFormat: OutputFormat;
   visualStyle: VisualStyle;
   reelTone?: ReelTone;
+  aspectRatio?: AspectRatio;
+  captionStyle?: CaptionStyle;
   startedAt: number;
 }

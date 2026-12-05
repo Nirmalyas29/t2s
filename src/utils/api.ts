@@ -110,7 +110,12 @@ export async function createAudioStoryJob(
   const endpoint = `${base}/api/create-job`;
 
   const formData = new FormData();
-  formData.append('book', payload.book);
+  if (payload.book) {
+    formData.append('book', payload.book);
+  }
+  if (payload.scriptText && payload.scriptText.trim()) {
+    formData.append('script_text', payload.scriptText.trim());
+  }
   formData.append('bgm', payload.bgm);
   formData.append('source_lang', payload.sourceLang);
   formData.append('target_lang', payload.targetLang);
@@ -123,6 +128,8 @@ export async function createAudioStoryJob(
   formData.append('reel_tone', payload.reelTone);
   if (payload.enableSfx !== undefined) formData.append('enable_sfx', String(payload.enableSfx));
   if (payload.burnSubtitles !== undefined) formData.append('burn_subtitles', String(payload.burnSubtitles));
+  if (payload.aspectRatio) formData.append('aspect_ratio', payload.aspectRatio);
+  if (payload.captionStyle) formData.append('caption_style', payload.captionStyle);
 
   let response: Response;
   try {
@@ -267,4 +274,51 @@ export function buildOutputFilename(
     return `${safeStem}_${targetLang}_${voice.toLowerCase()}_reel.mp4`;
   }
   return `${safeStem}_${targetLang}_${voice.toLowerCase()}.mp3`;
+}
+
+export async function generateAiScript(
+  apiBaseUrl: string,
+  params: {
+    idea: string;
+    targetLang: string;
+    reelTone: string;
+    durationSec: number;
+    passcode: string;
+  }
+): Promise<string> {
+  const base = normalizeApiUrl(apiBaseUrl);
+  const endpoint = `${base}/api/generate-script`;
+
+  let response: Response;
+  try {
+    response = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-passcode': params.passcode,
+      },
+      body: JSON.stringify({
+        idea: params.idea,
+        target_lang: params.targetLang,
+        reel_tone: params.reelTone,
+        duration_sec: params.durationSec,
+      }),
+    });
+  } catch {
+    throw new StudioApiError(buildUnreachableMessage(base), { isNetworkError: true });
+  }
+
+  if (!response.ok) {
+    const detail = await extractErrorMessage(response);
+    if (response.status === 401 || response.status === 403) {
+      throw new StudioApiError(`Authentication failed: ${detail}`, { status: response.status });
+    }
+    throw new StudioApiError(detail, { status: response.status });
+  }
+
+  const data = (await response.json()) as { script?: string };
+  if (!data?.script || typeof data.script !== 'string') {
+    throw new StudioApiError('Backend did not return a valid script.', { status: response.status });
+  }
+  return data.script.trim();
 }
