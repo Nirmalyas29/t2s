@@ -1,16 +1,26 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactElement } from 'react';
 import {
-  ChevronDown,
+  AudioWaveform,
+  BookOpen,
+  Captions,
+  CheckCircle2,
+  Circle,
   Eye,
   EyeOff,
   Film,
+  Flame,
+  Flower2,
   Headphones,
+  Laugh,
   Loader2,
   Lock,
+  Megaphone,
+  Mic,
+  Music,
   Play,
-  Volume2,
-  AudioWaveform,
   Settings2,
+  Sparkles,
+  Volume2,
 } from 'lucide-react';
 import {
   DEFAULT_BGM_DB,
@@ -24,6 +34,7 @@ import {
   DEFAULT_VOICE,
   LANGUAGES,
   PROCESSING_MODES,
+  REEL_TONE_DETAILS,
   REEL_TONES,
   VISUAL_STYLES,
   formatLanguageLabel,
@@ -48,8 +59,10 @@ import {
 import { ServerSettingsBar } from './components/ServerSettingsBar';
 import { FileDropzone } from './components/FileDropzone';
 import { ProductionMonitor } from './components/ProductionMonitor';
+import { ChoiceCard, SelectField, StepCard, Toggle } from './components/ui';
 
 const POLL_INTERVAL_MS = 3000;
+const PASSCODE_STORAGE_KEY = 'indic_audiostory_passcode'; // session only, cleared when the tab closes
 const BGM_MIN_DB = -40;
 const BGM_MAX_DB = -5;
 
@@ -64,7 +77,13 @@ export default function App() {
   const [isServerSettingsOpen, setIsServerSettingsOpen] = useState<boolean>(false);
 
   // Studio form state
-  const [passcode, setPasscode] = useState<string>('');
+  const [passcode, setPasscode] = useState<string>(() => {
+    try {
+      return window.sessionStorage.getItem(PASSCODE_STORAGE_KEY) ?? '';
+    } catch {
+      return '';
+    }
+  });
   const [showPasscode, setShowPasscode] = useState<boolean>(false);
   const [sourceLang, setSourceLang] = useState<string>(DEFAULT_SOURCE_LANG);
   const [targetLang, setTargetLang] = useState<string>(DEFAULT_TARGET_LANG);
@@ -77,6 +96,8 @@ export default function App() {
   const [outputFormat, setOutputFormat] = useState<OutputFormat>(DEFAULT_OUTPUT_FORMAT);
   const [visualStyle, setVisualStyle] = useState<VisualStyle>(DEFAULT_VISUAL_STYLE);
   const [reelTone, setReelTone] = useState<ReelTone>(DEFAULT_REEL_TONE);
+  const [enableSfx, setEnableSfx] = useState<boolean>(true);
+  const [burnSubtitles, setBurnSubtitles] = useState<boolean>(true);
   const [formValidationError, setFormValidationError] = useState<string | null>(null);
 
   // Job & polling state
@@ -87,8 +108,24 @@ export default function App() {
   const [isUnreachable, setIsUnreachable] = useState<boolean>(false);
   const [pollAttempt, setPollAttempt] = useState<number>(0);
 
+  const monitorRef = useRef<HTMLDivElement | null>(null);
   const pollTimerRef = useRef<number | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+
+  // On narrow screens the monitor sits below the form: bring it into view when a job starts.
+  useEffect(() => {
+    if (activeJob && window.matchMedia('(max-width: 1023px)').matches) {
+      monitorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [activeJob]);
+
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem(PASSCODE_STORAGE_KEY, passcode);
+    } catch {
+      // storage unavailable: the passcode simply isn't remembered
+    }
+  }, [passcode]);
 
   const targetLanguageOption = useMemo(() => getLanguageByCode(targetLang), [targetLang]);
   const availableVoices = targetLanguageOption.voices;
@@ -220,6 +257,11 @@ export default function App() {
       return;
     }
 
+    if (!passcode.trim()) {
+      setFormValidationError('Please enter your team passcode to start generating.');
+      return;
+    }
+
     stopPolling();
     setIsSubmitting(true);
     setActiveJob(null);
@@ -240,6 +282,8 @@ export default function App() {
         outputFormat,
         visualStyle,
         reelTone,
+        enableSfx: enableSfx && REEL_TONE_DETAILS[reelTone].allowsSfx,
+        burnSubtitles,
         passcode,
       });
 
@@ -261,6 +305,7 @@ export default function App() {
         preview,
         outputFormat,
         visualStyle,
+        reelTone,
         startedAt: Date.now(),
       });
     } catch (err) {
@@ -278,17 +323,39 @@ export default function App() {
 
   // Calculate percentage fill for the BGM volume slider track (-40 to -5)
   const bgmFillPercent = ((bgmDb - BGM_MIN_DB) / (BGM_MAX_DB - BGM_MIN_DB)) * 100;
+  const toneDetail = REEL_TONE_DETAILS[reelTone];
+  const isVideo = outputFormat === 'video';
+
+  const checklist = [
+    { label: 'Script uploaded', done: bookFile !== null },
+    { label: 'Background music uploaded', done: bgmFile !== null },
+    { label: 'Team passcode entered', done: passcode.trim().length > 0 },
+  ];
+  const readyCount = checklist.filter((c) => c.done).length;
+
+  const toneIcons: Record<ReelTone, ReactElement> = {
+    comedy: <Laugh className="w-[18px] h-[18px]" />,
+    solo: <Mic className="w-[18px] h-[18px]" />,
+    motivational: <Flame className="w-[18px] h-[18px]" />,
+    sales: <Megaphone className="w-[18px] h-[18px]" />,
+    devotional: <Flower2 className="w-[18px] h-[18px]" />,
+  };
 
   return (
     <div className="min-h-screen bg-[#0C0C0E] text-[#F4F4F6] flex flex-col">
       {/* Top Studio Header */}
       <header className="border-b border-white/[0.08] bg-[#0C0C0E]/95 sticky top-0 z-20 backdrop-blur-sm">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-6">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <AudioWaveform className="w-5 h-5 text-[#E59A3C] shrink-0" aria-hidden="true" />
-            <span className="font-display text-base sm:text-lg font-semibold tracking-tight text-[#F4F4F6] whitespace-nowrap truncate">
-              Indic Book-to-AudioStory Studio
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="w-8 h-8 rounded-lg bg-[#E59A3C]/15 border border-[#E59A3C]/35 inline-flex items-center justify-center shrink-0">
+              <AudioWaveform className="w-4 h-4 text-[#E59A3C]" aria-hidden="true" />
             </span>
+            <div className="min-w-0 leading-tight">
+              <span className="block font-display text-base font-semibold tracking-tight truncate">
+                Reel &amp; AudioStory Studio
+              </span>
+              <span className="hidden sm:block text-[11px] text-[#7F7F8D]">Indic languages · narrated stories & animated Reels</span>
+            </div>
           </div>
 
           <button
@@ -302,9 +369,7 @@ export default function App() {
         </div>
       </header>
 
-      {/* Main Studio Content */}
-      <main className="flex-1 w-full max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-7 sm:py-9 space-y-6">
-        {/* Collapsible Server Settings Section */}
+      <main className="flex-1 w-full max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-7 sm:py-10 space-y-7">
         <ServerSettingsBar
           apiUrl={apiUrl}
           isOverridden={isApiOverridden}
@@ -315,35 +380,25 @@ export default function App() {
           disabled={isSubmitting}
         />
 
-        {/* Intro Heading */}
-        <div className="pt-1 pb-1">
-          <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-[#F4F4F6]">
-            Multi-Language Audiobook Production
+        {/* Hero */}
+        <div>
+          <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight text-[#F4F4F6]">
+            Turn any script into a narrated Reel
           </h1>
-          <p className="mt-1.5 text-sm sm:text-[15px] text-[#A1A1AE] max-w-2xl leading-relaxed">
-            Convert manuscripts across all 22 official Indian languages and English into narrated
-            audio stories mixed with your custom background score.
+          <p className="mt-2.5 text-[15px] text-[#A1A1AE] max-w-2xl leading-relaxed">
+            Upload your script and a music track, pick a language, voice and tone. We narrate it, mix the music,
+            add sound effects that fit the story, and can animate it into a 9:16 Reel.
           </p>
         </div>
 
-        {/* 2-Column Studio Workspace */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
-          {/* Left Column: Production Form */}
-          <form
-            onSubmit={handleSubmit}
-            noValidate
-            className="lg:col-span-7 bg-[#141418] border border-white/[0.08] rounded-xl p-6 sm:p-8 space-y-8"
-          >
-            {/* Section 1: Source Materials */}
-            <fieldset disabled={isBusy} className="space-y-4">
-              <legend className="text-base font-semibold text-[#F4F4F6] font-display">
-                01. Source Files
-              </legend>
-
+          <form onSubmit={handleSubmit} noValidate className="lg:col-span-7 space-y-5">
+            {/* Step 1: Files */}
+            <StepCard step={1} title="Upload your files" description="Your script and the background music to mix under the voice." disabled={isBusy}>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <FileDropzone
                   id="book-file-input"
-                  label="Book File"
+                  label="Script / Book"
                   kind="book"
                   accept=".json,.pdf,.epub,.txt"
                   allowedExtensions={BOOK_EXTENSIONS}
@@ -355,7 +410,6 @@ export default function App() {
                   }}
                   disabled={isBusy}
                 />
-
                 <FileDropzone
                   id="bgm-file-input"
                   label="Background Music"
@@ -371,353 +425,190 @@ export default function App() {
                   disabled={isBusy}
                 />
               </div>
-            </fieldset>
+            </StepCard>
 
-            {/* Section 2: Languages, Narrator & Mode */}
-            <fieldset
-              disabled={isBusy}
-              className="border-t border-white/[0.07] pt-7 space-y-5"
-            >
-              <legend className="text-base font-semibold text-[#F4F4F6] font-display">
-                02. Languages &amp; Narration
-              </legend>
-
+            {/* Step 2: Language & narrator */}
+            <StepCard step={2} title="Language & narrator" description="Choose what the script is written in and who reads it." disabled={isBusy}>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {/* Source Language */}
-                <div>
-                  <label
-                    htmlFor="source-language"
-                    className="block text-sm font-medium text-[#D4D4DC] mb-2"
-                  >
-                    Source Language
-                  </label>
-                  <div className="relative">
-                    <select
-                      id="source-language"
-                      value={sourceLang}
-                      onChange={(e) => setSourceLang(e.target.value)}
-                      className="w-full h-11 pl-3.5 pr-10 rounded-lg bg-[#18181F] border border-white/[0.1] text-sm text-[#F4F4F6] appearance-none focus:outline-none focus:border-[#E59A3C] focus:ring-1 focus:ring-[#E59A3C] disabled:opacity-50 transition-colors"
-                    >
-                      {LANGUAGES.map((lang) => (
-                        <option key={lang.code} value={lang.code}>
-                          {formatLanguageLabel(lang)}
-                        </option>
-                      ))}
-                    </select>
-                    <ChevronDown
-                      className="w-4 h-4 text-[#8E8E9B] pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2"
-                      aria-hidden="true"
-                    />
-                  </div>
-                </div>
-
-                {/* Target Language */}
-                <div>
-                  <label
-                    htmlFor="target-language"
-                    className="block text-sm font-medium text-[#D4D4DC] mb-2"
-                  >
-                    Target Language
-                  </label>
-                  <div className="relative">
-                    <select
-                      id="target-language"
-                      value={targetLang}
-                      onChange={(e) => handleTargetLangChange(e.target.value)}
-                      className="w-full h-11 pl-3.5 pr-10 rounded-lg bg-[#18181F] border border-white/[0.1] text-sm text-[#F4F4F6] appearance-none focus:outline-none focus:border-[#E59A3C] focus:ring-1 focus:ring-[#E59A3C] disabled:opacity-50 transition-colors"
-                    >
-                      {LANGUAGES.map((lang) => (
-                        <option key={lang.code} value={lang.code}>
-                          {formatLanguageLabel(lang)}
-                        </option>
-                      ))}
-                    </select>
-                    <ChevronDown
-                      className="w-4 h-4 text-[#8E8E9B] pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2"
-                      aria-hidden="true"
-                    />
-                  </div>
-                </div>
-
-                {/* Narrator Voice */}
-                <div>
-                  <div className="flex items-baseline justify-between gap-2 mb-2">
-                    <label
-                      htmlFor="narrator-voice"
-                      className="text-sm font-medium text-[#D4D4DC]"
-                    >
-                      Narrator Voice
-                    </label>
-                    <span className="text-xs font-mono text-[#7F7F8D]">
-                      {availableVoices.length}{' '}
-                      {availableVoices.length === 1 ? 'voice' : 'voices'} [{targetLang}]
-                    </span>
-                  </div>
-                  <div className="relative">
-                    <select
-                      id="narrator-voice"
-                      value={voice}
-                      onChange={(e) => setVoice(e.target.value)}
-                      className="w-full h-11 pl-3.5 pr-10 rounded-lg bg-[#18181F] border border-white/[0.1] text-sm text-[#F4F4F6] appearance-none focus:outline-none focus:border-[#E59A3C] focus:ring-1 focus:ring-[#E59A3C] disabled:opacity-50 transition-colors"
-                    >
-                      {availableVoices.map((voiceName) => (
-                        <option key={voiceName} value={voiceName}>
-                          {voiceName}
-                        </option>
-                      ))}
-                    </select>
-                    <ChevronDown
-                      className="w-4 h-4 text-[#8E8E9B] pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2"
-                      aria-hidden="true"
-                    />
-                  </div>
-                </div>
-
-                {/* Mode */}
-                <div>
-                  <label
-                    htmlFor="processing-mode"
-                    className="block text-sm font-medium text-[#D4D4DC] mb-2"
-                  >
-                    Processing Mode
-                  </label>
-                  <div className="relative">
-                    <select
-                      id="processing-mode"
-                      value={mode}
-                      onChange={(e) => setMode(e.target.value as ProcessingMode)}
-                      className="w-full h-11 pl-3.5 pr-10 rounded-lg bg-[#18181F] border border-white/[0.1] text-sm text-[#F4F4F6] appearance-none focus:outline-none focus:border-[#E59A3C] focus:ring-1 focus:ring-[#E59A3C] disabled:opacity-50 transition-colors"
-                    >
-                      {PROCESSING_MODES.map((item) => (
-                        <option key={item.value} value={item.value}>
-                          {item.label}
-                        </option>
-                      ))}
-                    </select>
-                    <ChevronDown
-                      className="w-4 h-4 text-[#8E8E9B] pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2"
-                      aria-hidden="true"
-                    />
-                  </div>
-                </div>
-
-                {/* Reel Tone / Style */}
-                <div className="sm:col-span-2">
-                  <label
-                    htmlFor="reel-tone"
-                    className="block text-sm font-medium text-[#D4D4DC] mb-2"
-                  >
-                    Reel Tone &amp; Voice Delivery
-                  </label>
-                  <div className="relative">
-                    <select
-                      id="reel-tone"
-                      value={reelTone}
-                      onChange={(e) => setReelTone(e.target.value as ReelTone)}
-                      className="w-full h-11 pl-3.5 pr-10 rounded-lg bg-[#18181F] border border-white/[0.1] text-sm text-[#F4F4F6] appearance-none focus:outline-none focus:border-[#E59A3C] focus:ring-1 focus:ring-[#E59A3C] disabled:opacity-50 transition-colors"
-                    >
-                      {REEL_TONES.map((item) => (
-                        <option key={item.value} value={item.value}>
-                          {item.label}
-                        </option>
-                      ))}
-                    </select>
-                    <ChevronDown
-                      className="w-4 h-4 text-[#8E8E9B] pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2"
-                      aria-hidden="true"
-                    />
-                  </div>
-                </div>
+                <SelectField id="source-language" label="Script language" value={sourceLang} onChange={setSourceLang}>
+                  {LANGUAGES.map((lang) => (
+                    <option key={lang.code} value={lang.code}>
+                      {formatLanguageLabel(lang)}
+                    </option>
+                  ))}
+                </SelectField>
+                <SelectField id="target-language" label="Narration language" value={targetLang} onChange={handleTargetLangChange}>
+                  {LANGUAGES.map((lang) => (
+                    <option key={lang.code} value={lang.code}>
+                      {formatLanguageLabel(lang)}
+                    </option>
+                  ))}
+                </SelectField>
+                <SelectField
+                  id="narrator-voice"
+                  label="Narrator voice"
+                  value={voice}
+                  onChange={setVoice}
+                  hint={`${availableVoices.length} ${availableVoices.length === 1 ? 'voice' : 'voices'}`}
+                >
+                  {availableVoices.map((voiceName) => (
+                    <option key={voiceName} value={voiceName}>
+                      {voiceName}
+                    </option>
+                  ))}
+                </SelectField>
+                <SelectField id="processing-mode" label="What should we do?" value={mode} onChange={(v) => setMode(v as ProcessingMode)}>
+                  {PROCESSING_MODES.map((item) => (
+                    <option key={item.value} value={item.value}>
+                      {item.label}
+                    </option>
+                  ))}
+                </SelectField>
               </div>
-            </fieldset>
+            </StepCard>
 
-            {/* Section 3: Output Format, Audio Mix & Access */}
-            <fieldset
-              disabled={isBusy}
-              className="border-t border-white/[0.07] pt-7 space-y-6"
-            >
-              <legend className="text-base font-semibold text-[#F4F4F6] font-display">
-                03. Output, Mixing &amp; Access
-              </legend>
+            {/* Step 3: Format */}
+            <StepCard step={3} title="Choose your format" description="A narrated audio story, or a ready-to-post animated Reel." disabled={isBusy}>
+              <div role="radiogroup" aria-label="Output format" className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <ChoiceCard
+                  selected={!isVideo}
+                  onSelect={() => setOutputFormat('audio')}
+                  icon={<Headphones className="w-[18px] h-[18px]" />}
+                  title="Audio Story"
+                  description="Narration with background music (.mp3)"
+                />
+                <ChoiceCard
+                  selected={isVideo}
+                  onSelect={() => setOutputFormat('video')}
+                  icon={<Film className="w-[18px] h-[18px]" />}
+                  title="Animated Reel"
+                  description="Vertical 9:16 video with captions (.mp4)"
+                />
+              </div>
 
-              {/* Output Format Selector */}
-              <div className="space-y-3">
-                <span
-                  id="output-format-label"
-                  className="block text-sm font-medium text-[#D4D4DC]"
-                >
-                  Output Format
-                </span>
-
-                <div
-                  role="radiogroup"
-                  aria-labelledby="output-format-label"
-                  className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-1 rounded-lg bg-[#101014] border border-white/[0.08]"
-                >
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={outputFormat === 'audio'}
-                    onClick={() => setOutputFormat('audio')}
-                    disabled={isBusy}
-                    className={`h-11 px-4 rounded-md text-sm font-medium inline-flex items-center justify-center gap-2 whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E59A3C] disabled:opacity-50 ${
-                      outputFormat === 'audio'
-                        ? 'bg-[#E59A3C]/16 text-[#F4F4F6] border border-[#E59A3C]/50'
-                        : 'text-[#A1A1AE] hover:text-[#F4F4F6] border border-transparent hover:bg-white/[0.03]'
-                    }`}
-                  >
-                    <Headphones
-                      className={`w-4 h-4 shrink-0 ${
-                        outputFormat === 'audio' ? 'text-[#E59A3C]' : 'text-[#7F7F8D]'
-                      }`}
-                      aria-hidden="true"
-                    />
-                    <span>Audio Story (.mp3)</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={outputFormat === 'video'}
-                    onClick={() => setOutputFormat('video')}
-                    disabled={isBusy}
-                    className={`h-11 px-4 rounded-md text-sm font-medium inline-flex items-center justify-center gap-2 whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E59A3C] disabled:opacity-50 ${
-                      outputFormat === 'video'
-                        ? 'bg-[#E59A3C]/16 text-[#F4F4F6] border border-[#E59A3C]/50'
-                        : 'text-[#A1A1AE] hover:text-[#F4F4F6] border border-transparent hover:bg-white/[0.03]'
-                    }`}
-                  >
-                    <Film
-                      className={`w-4 h-4 shrink-0 ${
-                        outputFormat === 'video' ? 'text-[#E59A3C]' : 'text-[#7F7F8D]'
-                      }`}
-                      aria-hidden="true"
-                    />
-                    <span>Reel Video 9:16 (.mp4)</span>
-                  </button>
-                </div>
-
-                {outputFormat === 'video' && (
-                  <div className="pt-2 space-y-2">
-                    <label
-                      htmlFor="visual-style"
-                      className="block text-sm font-medium text-[#D4D4DC]"
-                    >
-                      Visual Style
-                    </label>
-                    <div className="relative">
-                      <select
-                        id="visual-style"
-                        value={visualStyle}
-                        onChange={(e) => setVisualStyle(e.target.value as VisualStyle)}
-                        className="w-full h-11 pl-3.5 pr-10 rounded-lg bg-[#18181F] border border-white/[0.1] text-sm text-[#F4F4F6] appearance-none focus:outline-none focus:border-[#E59A3C] focus:ring-1 focus:ring-[#E59A3C] disabled:opacity-50 transition-colors"
+              {isVideo && (
+                <div>
+                  <span id="visual-style-label" className="block text-sm font-medium text-[#D4D4DC] mb-2.5">
+                    Visual style
+                  </span>
+                  <div role="radiogroup" aria-labelledby="visual-style-label" className="flex flex-wrap gap-2">
+                    {VISUAL_STYLES.map((styleName) => (
+                      <button
+                        key={styleName}
+                        type="button"
+                        role="radio"
+                        aria-checked={visualStyle === styleName}
+                        onClick={() => setVisualStyle(styleName)}
+                        className={`h-9 px-3.5 rounded-full text-[13px] font-medium border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E59A3C] ${
+                          visualStyle === styleName
+                            ? 'border-[#E59A3C]/70 bg-[#E59A3C]/15 text-[#F4F4F6]'
+                            : 'border-white/[0.1] text-[#A1A1AE] hover:text-[#F4F4F6] hover:border-white/[0.22]'
+                        }`}
                       >
-                        {VISUAL_STYLES.map((styleName) => (
-                          <option key={styleName} value={styleName}>
-                            {styleName}
-                          </option>
-                        ))}
-                      </select>
-                      <ChevronDown
-                        className="w-4 h-4 text-[#8E8E9B] pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2"
-                        aria-hidden="true"
-                      />
-                    </div>
-                    <p className="text-xs text-[#A1A1AE]">
-                      Best for 30–60 sec Reels (auto-generates synced visuals &amp; transitions).
-                    </p>
+                        {styleName}
+                      </button>
+                    ))}
                   </div>
+                </div>
+              )}
+            </StepCard>
+
+            {/* Step 4: Tone */}
+            <StepCard step={4} title="Pick the tone" description="Sets the voice delivery, pacing, camera energy and sound effects." disabled={isBusy}>
+              <div role="radiogroup" aria-label="Reel tone" className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {REEL_TONES.map((item, i) => {
+                  const d = REEL_TONE_DETAILS[item.value];
+                  return (
+                    <ChoiceCard
+                      key={item.value}
+                      selected={reelTone === item.value}
+                      onSelect={() => setReelTone(item.value)}
+                      icon={toneIcons[item.value]}
+                      title={d.title}
+                      description={d.blurb}
+                      traits={d.traits}
+                      className={i === REEL_TONES.length - 1 && REEL_TONES.length % 2 === 1 ? 'sm:col-span-2' : ''}
+                    />
+                  );
+                })}
+              </div>
+
+              <div className="space-y-3">
+                <Toggle
+                  id="sfx-toggle"
+                  checked={enableSfx && toneDetail.allowsSfx}
+                  onChange={setEnableSfx}
+                  disabled={!toneDetail.allowsSfx}
+                  icon={<Sparkles className="w-[18px] h-[18px]" />}
+                  label="Smart sound effects"
+                  description={
+                    toneDetail.allowsSfx
+                      ? 'Trending meme sounds placed where the script calls for them. Reels also end with a laugh.'
+                      : 'Turned off for devotional content to keep it respectful.'
+                  }
+                />
+                {isVideo && (
+                  <Toggle
+                    id="captions-toggle"
+                    checked={burnSubtitles}
+                    onChange={setBurnSubtitles}
+                    icon={<Captions className="w-[18px] h-[18px]" />}
+                    label="Burned-in captions"
+                    description="Animated Hinglish captions on the video. You can still download the .srt file."
+                  />
                 )}
               </div>
+            </StepCard>
 
-              {/* BGM Volume Slider */}
+            {/* Step 5: Mix & generate */}
+            <StepCard step={5} title="Mix & generate" description="Set the music level, then start. Preview is the cheapest way to test." disabled={isBusy}>
               <div className="space-y-3">
                 <div className="flex items-baseline justify-between gap-4">
-                  <div>
-                    <label
-                      htmlFor="bgm-volume-slider"
-                      className="inline-flex items-center gap-2 text-sm font-medium text-[#D4D4DC]"
-                    >
-                      <Volume2 className="w-4 h-4 text-[#E59A3C]" aria-hidden="true" />
-                      <span>BGM Volume</span>
-                    </label>
-                    <p className="text-xs text-[#8E8E9B] mt-0.5">
-                      Adjust background music gain — more negative = quieter
-                    </p>
-                  </div>
-
-                  <span className="font-mono tabular-nums text-base font-semibold text-[#F4F4F6] shrink-0">
-                    {bgmDb} dB
-                  </span>
+                  <label htmlFor="bgm-volume-slider" className="inline-flex items-center gap-2 text-sm font-medium text-[#D4D4DC]">
+                    <Volume2 className="w-4 h-4 text-[#E59A3C]" aria-hidden="true" />
+                    <span>Music volume</span>
+                  </label>
+                  <span className="font-mono tabular-nums text-base font-semibold text-[#F4F4F6] shrink-0">{bgmDb} dB</span>
                 </div>
-
-                <div className="pt-1">
-                  <div className="relative flex items-center h-6">
-                    <div
-                      aria-hidden="true"
-                      className="absolute inset-x-0 h-1.5 rounded-full bg-[#272732] overflow-hidden pointer-events-none"
-                    >
-                      <div
-                        className="h-full bg-[#E59A3C] rounded-full"
-                        style={{ width: `${bgmFillPercent}%` }}
-                      />
-                    </div>
-                    <input
-                      id="bgm-volume-slider"
-                      type="range"
-                      min={BGM_MIN_DB}
-                      max={BGM_MAX_DB}
-                      step={1}
-                      value={bgmDb}
-                      onChange={(e) => setBgmDb(Number(e.target.value))}
-                      className="studio-slider relative z-10 w-full h-6"
-                    />
+                <div className="relative flex items-center h-6">
+                  <div aria-hidden="true" className="absolute inset-x-0 h-1.5 rounded-full bg-[#272732] overflow-hidden pointer-events-none">
+                    <div className="h-full bg-[#E59A3C] rounded-full" style={{ width: `${bgmFillPercent}%` }} />
                   </div>
-                  <div className="flex items-center justify-between text-xs font-mono tabular-nums text-[#7F7F8D] mt-1">
-                    <span>-40 dB (Quieter)</span>
-                    <span>-24 dB (Default)</span>
-                    <span>-5 dB (Louder)</span>
-                  </div>
+                  <input
+                    id="bgm-volume-slider"
+                    type="range"
+                    min={BGM_MIN_DB}
+                    max={BGM_MAX_DB}
+                    step={1}
+                    value={bgmDb}
+                    onChange={(e) => setBgmDb(Number(e.target.value))}
+                    className="studio-slider relative z-10 w-full h-6"
+                  />
+                </div>
+                <div className="flex justify-between text-[11px] font-mono text-[#7F7F8D]">
+                  <span>Quieter</span>
+                  <span>Default -24</span>
+                  <span>Louder</span>
                 </div>
               </div>
 
-              {/* Preview Mode Checkbox */}
-              <label
-                htmlFor="preview-mode-checkbox"
-                className={`flex items-start gap-3.5 p-4 rounded-lg bg-[#18181F] border border-white/[0.08] transition-colors ${
-                  isBusy ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer hover:border-white/[0.15]'
-                }`}
-              >
-                <input
-                  id="preview-mode-checkbox"
-                  type="checkbox"
-                  checked={preview}
-                  onChange={(e) => setPreview(e.target.checked)}
-                  className="mt-0.5 w-4 h-4 rounded border-white/25 bg-[#0C0C0E] accent-[#E59A3C] focus:ring-2 focus:ring-[#E59A3C] focus:ring-offset-0 shrink-0"
-                />
-                <div className="min-w-0">
-                  <span className="block text-sm font-medium text-[#F4F4F6]">
-                    Preview Mode — first 3 chunks only to save credits while testing
-                  </span>
-                  <span className="block text-xs text-[#8E8E9B] mt-0.5">
-                    Uncheck when you are ready to render the complete book.
-                  </span>
-                </div>
-              </label>
+              <Toggle
+                id="preview-mode-checkbox"
+                checked={preview}
+                onChange={setPreview}
+                icon={<Play className="w-[18px] h-[18px]" />}
+                label="Preview mode"
+                description="Only the first 3 parts of the script, to test quickly and save credits. Turn off for the full render."
+              />
 
-              {/* Team Passcode */}
               <div>
                 <div className="flex items-baseline justify-between gap-2 mb-2">
-                  <label
-                    htmlFor="team-passcode"
-                    className="inline-flex items-center gap-2 text-sm font-medium text-[#D4D4DC]"
-                  >
+                  <label htmlFor="team-passcode" className="inline-flex items-center gap-2 text-sm font-medium text-[#D4D4DC]">
                     <Lock className="w-3.5 h-3.5 text-[#E59A3C]" aria-hidden="true" />
-                    <span>Team Passcode</span>
+                    <span>Team passcode</span>
                   </label>
-                  <span className="text-xs font-mono text-[#7F7F8D]">Header: x-passcode</span>
+                  <span className="text-xs text-[#7F7F8D]">Remembered for this tab only</span>
                 </div>
-
                 <div className="relative">
                   <input
                     id="team-passcode"
@@ -726,32 +617,37 @@ export default function App() {
                     onChange={(e) => setPasscode(e.target.value)}
                     autoComplete="off"
                     placeholder="Enter team passcode"
-                    className="w-full h-11 pl-3.5 pr-11 rounded-lg bg-[#18181F] border border-white/[0.1] text-sm text-[#F4F4F6] placeholder:text-[#636370] focus:outline-none focus:border-[#E59A3C] focus:ring-1 focus:ring-[#E59A3C] disabled:opacity-50 transition-colors"
+                    className="w-full h-11 pl-3.5 pr-11 rounded-lg bg-[#18181F] border border-white/[0.1] hover:border-white/[0.18] text-sm text-[#F4F4F6] placeholder:text-[#636370] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E59A3C] disabled:opacity-60"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPasscode((prev) => !prev)}
                     disabled={isBusy}
                     aria-label={showPasscode ? 'Hide passcode' : 'Show passcode'}
-                    className="absolute right-1.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-md flex items-center justify-center text-[#8E8E9B] hover:text-[#F4F4F6] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E59A3C]"
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-md flex items-center justify-center text-[#8E8E9B] hover:text-[#F4F4F6] hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E59A3C]"
                   >
-                    {showPasscode ? (
-                      <EyeOff className="w-4 h-4" aria-hidden="true" />
-                    ) : (
-                      <Eye className="w-4 h-4" aria-hidden="true" />
-                    )}
+                    {showPasscode ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
                   </button>
                 </div>
               </div>
-            </fieldset>
 
-            {/* Validation Notice & Submit Action */}
-            <div className="border-t border-white/[0.07] pt-6 space-y-4">
+              {/* Readiness checklist */}
+              <ul className="rounded-lg border border-white/[0.08] bg-[#101014] divide-y divide-white/[0.06]" aria-label="Before you start">
+                {checklist.map((item) => (
+                  <li key={item.label} className="flex items-center gap-2.5 px-4 py-2.5 text-sm">
+                    {item.done ? (
+                      <CheckCircle2 className="w-4 h-4 text-[#4ADE80] shrink-0" aria-hidden="true" />
+                    ) : (
+                      <Circle className="w-4 h-4 text-[#5C5C69] shrink-0" aria-hidden="true" />
+                    )}
+                    <span className={item.done ? 'text-[#D4D4DC]' : 'text-[#8E8E9B]'}>{item.label}</span>
+                    <span className="sr-only">{item.done ? '(done)' : '(missing)'}</span>
+                  </li>
+                ))}
+              </ul>
+
               {formValidationError && (
-                <p
-                  role="alert"
-                  className="text-sm text-[#FCA5A5] bg-[#EF4444]/10 border border-[#EF4444]/30 rounded-lg px-4 py-3"
-                >
+                <p role="alert" className="text-sm text-[#FCA5A5] bg-[#EF4444]/10 border border-[#EF4444]/30 rounded-lg px-4 py-3">
                   {formValidationError}
                 </p>
               )}
@@ -759,30 +655,38 @@ export default function App() {
               <button
                 type="submit"
                 disabled={isBusy}
-                className="w-full h-12 px-6 rounded-lg bg-[#E59A3C] hover:bg-[#EEAA54] active:bg-[#D98E2E] text-[#0C0C0E] text-sm font-semibold tracking-wide transition-colors inline-flex items-center justify-center gap-2.5 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E59A3C] focus-visible:ring-offset-2 focus-visible:ring-offset-[#141418]"
+                className="w-full h-12 px-6 rounded-lg bg-[#E59A3C] hover:bg-[#EEAA54] active:bg-[#D98E2E] text-[#0C0C0E] text-sm font-semibold tracking-tight inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E59A3C] focus-visible:ring-offset-2 focus-visible:ring-offset-[#141418]"
               >
                 {isSubmitting ? (
                   <>
                     <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                    <span>Uploading &amp; Starting Job…</span>
+                    <span>Uploading &amp; starting…</span>
                   </>
                 ) : isBusy ? (
                   <>
                     <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                    <span>Processing Audio Story…</span>
+                    <span>{isVideo ? 'Creating your Reel…' : 'Creating your audio story…'}</span>
                   </>
                 ) : (
                   <>
                     <Play className="w-4 h-4 fill-current" aria-hidden="true" />
-                    <span>{outputFormat === 'video' ? 'Create Video Story' : 'Generate Audio Story'}</span>
+                    <span>
+                      {isVideo ? 'Create Reel' : 'Generate Audio Story'}
+                      {preview ? ' (preview)' : ''}
+                    </span>
                   </>
                 )}
               </button>
-            </div>
+              {readyCount < checklist.length && !isBusy && (
+                <p className="text-xs text-[#8E8E9B] text-center -mt-2">
+                  {checklist.length - readyCount} thing{checklist.length - readyCount === 1 ? '' : 's'} left before you can start
+                </p>
+              )}
+            </StepCard>
           </form>
 
-          {/* Right Column: Live Progress Monitor & Output Audio Player */}
-          <div className="lg:col-span-5 lg:sticky lg:top-24">
+          {/* Right Column: Live Progress Monitor & Output Player */}
+          <div ref={monitorRef} className="lg:col-span-5 lg:sticky lg:top-24 scroll-mt-20">
             <ProductionMonitor
               isSubmitting={isSubmitting}
               activeJob={activeJob}
@@ -801,6 +705,7 @@ export default function App() {
                 preview,
                 outputFormat,
                 visualStyle,
+                reelTone,
                 bookName: bookFile?.name ?? null,
                 bgmName: bgmFile?.name ?? null,
               }}

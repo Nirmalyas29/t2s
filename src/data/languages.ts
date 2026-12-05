@@ -73,3 +73,44 @@ export function formatLanguageShort(code: string): string {
   const lang = getLanguageByCode(code);
   return lang.nativeName ? `${lang.name} (${lang.nativeName})` : lang.name;
 }
+
+export interface ReelToneDetail {
+  title: string;
+  blurb: string;
+  traits: readonly string[];
+  /** Devotional reels never use sound effects (the backend enforces this). */
+  allowsSfx: boolean;
+}
+
+export const REEL_TONE_DETAILS: Record<ReelTone, ReelToneDetail> = {
+  comedy: {
+    title: 'Comedy / Skit',
+    blurb: 'Snappy, witty delivery with punchline timing.',
+    traits: ['Fast pacing', 'Energetic camera', 'Meme sound effects'],
+    allowsSfx: true,
+  },
+  solo: {
+    title: 'Solo Storytelling',
+    blurb: 'Warm, relatable, talks straight to the viewer.',
+    traits: ['Natural pacing', 'Smooth camera', 'Light sound effects'],
+    allowsSfx: true,
+  },
+  motivational: {
+    title: 'Motivational',
+    blurb: 'Bold, confident and inspiring with clear emphasis.',
+    traits: ['Confident pacing', 'Dynamic camera', 'Win & hype sounds'],
+    allowsSfx: true,
+  },
+  sales: {
+    title: 'Sales / Promo',
+    blurb: 'Crisp, high-energy and persuasive.',
+    traits: ['Quick cuts', 'Punchy camera', 'Hype sound effects'],
+    allowsSfx: true,
+  },
+  devotional: {
+    title: 'Devotional',
+    blurb: 'Calm, serene and respectful narration.',
+    traits: ['Slow pacing', 'Gentle camera', 'No sound effects'],
+    allowsSfx: false,
+  },
+};

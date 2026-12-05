@@ -116,6 +116,8 @@ export async function createAudioStoryJob(
   formData.append('output_format', payload.outputFormat);
   formData.append('visual_style', payload.visualStyle);
   formData.append('reel_tone', payload.reelTone);
+  if (payload.enableSfx !== undefined) formData.append('enable_sfx', String(payload.enableSfx));
+  if (payload.burnSubtitles !== undefined) formData.append('burn_subtitles', String(payload.burnSubtitles));
 
   let response: Response;
   try {

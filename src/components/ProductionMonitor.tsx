@@ -16,9 +16,10 @@ import type {
   JobStatusValue,
   OutputFormat,
   ProcessingMode,
+  ReelTone,
   VisualStyle,
 } from '../types/studio';
-import { formatLanguageShort } from '../data/languages';
+import { REEL_TONE_DETAILS, formatLanguageShort } from '../data/languages';
 import { buildOutputFilename, getDownloadUrl } from '../utils/api';
 
 interface ProductionMonitorProps {
@@ -39,6 +40,7 @@ interface ProductionMonitorProps {
     preview: boolean;
     outputFormat: OutputFormat;
     visualStyle: VisualStyle;
+    reelTone?: ReelTone;
     bookName: string | null;
     bgmName: string | null;
   };
@@ -246,6 +248,12 @@ export function ProductionMonitor({
                 {draftSummary.mode === 'translate' ? 'Translate & Narrate' : 'Narrate Only'}
               </dd>
             </div>
+            {draftSummary.reelTone && (
+              <div className="flex items-baseline justify-between gap-4">
+                <dt className="text-[#8E8E9B]">Tone</dt>
+                <dd className="text-[#F4F4F6] font-medium text-right">{REEL_TONE_DETAILS[draftSummary.reelTone].title}</dd>
+              </div>
+            )}
             <div className="flex items-baseline justify-between gap-4">
               <dt className="text-[#8E8E9B]">Output Format</dt>
               <dd className="text-[#F4F4F6] font-medium">

@@ -44,6 +44,8 @@ export interface CreateJobPayload {
   outputFormat: OutputFormat;
   visualStyle: VisualStyle;
   reelTone: ReelTone;
+  enableSfx?: boolean;
+  burnSubtitles?: boolean;
   passcode: string;
 }
 
@@ -71,5 +73,6 @@ export interface ActiveJobMeta {
   preview: boolean;
   outputFormat: OutputFormat;
   visualStyle: VisualStyle;
+  reelTone?: ReelTone;
   startedAt: number;
 }
