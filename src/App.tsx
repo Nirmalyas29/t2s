@@ -72,6 +72,7 @@ import {
   buildSrtFilename,
   clearApiUrlOverride,
   createAudioStoryJob,
+  autoDraftScenes,
   draftStoryboard,
   extractQuotedDialogues,
   fetchJobStatus,
@@ -124,7 +125,7 @@ function makeDefaultScenes(voice: string): StoryboardScene[] {
       text: '[Rainy Kolkata evening] "अरे रुको! तुमने अभी क्या कहा? पूरा पैकेट तोड़ दिया?"',
       caption: 'Are ruko! Tumne abhi kya kaha? Pura packet tod diya?',
       voice,
-      sfx_cue: 'what_meme',
+      sfx_cue: 'none',
       visual_prompt:
         'Dramatic 2D Indian cartoon animatic scene on a rainy street, shocked character turning around, bold ink lines',
       image_file: '',
@@ -135,7 +136,7 @@ function makeDefaultScenes(voice: string): StoryboardScene[] {
       text: '[Close-up reaction] "हाँ भाई, लेकिन असली ट्विस्ट तो अभी बाकी है!"',
       caption: 'Haan bhai, lekin asli twist to abhi baaki hai!',
       voice,
-      sfx_cue: 'yeah_boy',
+      sfx_cue: 'none',
       visual_prompt:
         'Expressive close-up 2D Indian cartoon character smirking with a dramatic spotlight, comic reel animatic style',
       image_file: '',
@@ -177,7 +178,7 @@ export default function App() {
   const [visualStyle, setVisualStyle] = useState<VisualStyle>(DEFAULT_VISUAL_STYLE);
   const [reelTone, setReelTone] = useState<ReelTone>(DEFAULT_REEL_TONE);
   const [captionStyle, setCaptionStyle] = useState<CaptionStyle>(DEFAULT_CAPTION_STYLE);
-  const [enableSfx, setEnableSfx] = useState<boolean>(true);
+  const [enableSfx, setEnableSfx] = useState<boolean>(false);
   const [burnSubtitles, setBurnSubtitles] = useState<boolean>(true);
   const [quotesOnlySrt, setQuotesOnlySrt] = useState<boolean>(true);
   const [bgmPreset, setBgmPreset] = useState<string>('suspense_drama');
@@ -186,13 +187,13 @@ export default function App() {
   const [previewLimit, setPreviewLimit] = useState<boolean>(true);
 
   // Timestamped Inbuilt Soundtracks & SFX Timeline
-  const [soundtrackCues, setSoundtrackCues] = useState<SoundtrackCue[]>([
-    { id: 'cue_1', start: '00:00', end: '00:12', track: 'suspense_drama', kind: 'bgm', volume_db: -20 },
-  ]);
+  const [soundtrackCues, setSoundtrackCues] = useState<SoundtrackCue[]>([]);
 
   // Microdrama Script & Storyboard State
   const [aiIdea, setAiIdea] = useState<string>('');
-  const [aiDurationSec, setAiDurationSec] = useState<number>(35);
+  const [aiNumScenes, setAiNumScenes] = useState<number>(5);
+  const [aiDurationSec, setAiDurationSec] = useState<number>(45);
+  const [enableLipsync, setEnableLipsync] = useState<boolean>(false);
   const [scriptText, setScriptText] = useState<string>('');
   const [draftId, setDraftId] = useState<string>('local');
   const [scenes, setScenes] = useState<StoryboardScene[]>(() => makeDefaultScenes(DEFAULT_VOICE));
@@ -218,6 +219,7 @@ export default function App() {
   const [activeJob, setActiveJob] = useState<ActiveJobMeta | null>(null);
   const [jobStatus, setJobStatus] = useState<JobStatusResponse | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
+  const [elapsedSec, setElapsedSec] = useState<number>(0);
 
   const audioPreviewRef = useRef<HTMLAudioElement | null>(null);
   const pollTimerRef = useRef<number | null>(null);
@@ -368,30 +370,66 @@ export default function App() {
     return true;
   };
 
-  // Fixed Auto-Draft Script
+  // One-Click Auto-Draft: generates exact N scenes with duration, smart voice casting, and 2D visuals
   const handleAiDraftScript = async () => {
     setToastError(null);
     if (!aiIdea.trim()) {
-      setToastError('Enter a 1-line microdrama idea or topic first.');
+      setToastError('Enter your microdrama idea or instructions first.');
       return;
     }
     if (!requirePasscode()) return;
     setIsDraftingScript(true);
+    setDraftProgressText(`Drafting ${aiNumScenes} scenes…`);
     try {
-      const generated = await generateAiScript(apiUrl, {
+      const startRes = await autoDraftScenes(apiUrl, {
         idea: aiIdea.trim(),
+        numScenes: aiNumScenes,
+        durationSec: aiDurationSec,
         targetLang,
         reelTone,
-        durationSec: aiDurationSec,
+        visualStyle,
+        aspectRatio,
+        enableSfx: enableSfx && toneDetail.allowsSfx,
         passcode,
       });
-      setScriptText(generated);
-      setMode('already_translated');
-      setProjectTitle(aiIdea.trim().slice(0, 42));
+
+      const pollJobId = startRes.job_id;
+      let done = false;
+      let retries = 0;
+
+      while (!done) {
+        await new Promise((r) => window.setTimeout(r, 2200));
+        try {
+          const st = await fetchJobStatus(apiUrl, pollJobId);
+          retries = 0;
+          if (st.status === 'processing' && st.total > 0) {
+            setDraftProgressText(`Generating scene ${st.current} / ${st.total}…`);
+          }
+          if (st.status === 'completed') {
+            done = true;
+            if (st.draftId) setDraftId(st.draftId);
+            if (st.scriptText) setScriptText(st.scriptText);
+            if (st.scenes && st.scenes.length > 0) {
+              setScenes(st.scenes);
+              setSelectedSceneIdx(0);
+            }
+            setMode('already_translated');
+            setProjectTitle(aiIdea.trim().slice(0, 42));
+          } else if (st.status === 'failed') {
+            throw new Error(st.error || 'Auto-draft failed on server.');
+          }
+        } catch (pollErr) {
+          retries += 1;
+          if (retries >= 4 || !(pollErr instanceof StudioApiError && pollErr.isNetworkError)) {
+            throw pollErr;
+          }
+        }
+      }
     } catch (err) {
-      setToastError(err instanceof Error ? err.message : 'Failed to auto-draft script.');
+      setToastError(err instanceof Error ? err.message : 'Failed to auto-draft scenes.');
     } finally {
       setIsDraftingScript(false);
+      setDraftProgressText('');
     }
   };
 
@@ -543,6 +581,7 @@ export default function App() {
         captionStyle,
         soundtrackCues,
         quotesOnlySrt,
+        enableLipsync,
         passcode,
       });
       setJobStatus({ status: 'queued', current: 0, total: scenes.length });
@@ -739,16 +778,31 @@ export default function App() {
     isExporting ||
     (activeJob !== null && !exportError && jobStatus?.status !== 'completed' && jobStatus?.status !== 'failed');
 
+  useEffect(() => {
+    if (!activeJob || !isRenderRunning) return;
+    const update = () => setElapsedSec(Math.max(0, Math.floor((Date.now() - activeJob.startedAt) / 1000)));
+    update();
+    const id = window.setInterval(update, 1000);
+    return () => window.clearInterval(id);
+  }, [activeJob, isRenderRunning]);
+
+  const fmtTime = (sec: number) => {
+    const s = Math.max(0, Math.round(sec));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+  };
+
   // Shared Render Result Card (Video + Voiceover MP3 + Mixed Audio MP3 + Dialogue-only SRT)
   const renderOutputBanner = (isRenderRunning || activeJob || exportError) && (
     <div className="rounded-xl bg-[#14141B] border border-[#E59A3C]/45 p-4 space-y-3">
       <div className="flex items-center justify-between">
         <span className="text-xs font-semibold text-[#F4F4F6]">
           {jobStatus?.status === 'completed'
-            ? 'Export Ready — Animatic & Voice Created!'
+            ? `Export Ready — Completed in ${fmtTime(elapsedSec)}`
             : exportError
               ? 'Export Error'
-              : `Rendering: ${jobStatus?.status ?? 'queued'} (${jobStatus?.current ?? 0}/${jobStatus?.total ?? scenes.length})`}
+              : `Rendering: ${jobStatus?.status ?? 'queued'} (${jobStatus?.current ?? 0}/${jobStatus?.total ?? scenes.length}) · Elapsed ${fmtTime(elapsedSec)}${jobStatus?.etaSeconds !== undefined ? ` · ETA ~${fmtTime(jobStatus.etaSeconds)}` : ''}`}
         </span>
         <button
           type="button"
@@ -1094,19 +1148,36 @@ export default function App() {
           {/* LEFT PANE: AI Idea-to-Script & Scene Cards (4 cols) */}
           <section className="lg:col-span-4 border-r border-white/[0.08] bg-[#0E0E13] flex flex-col max-h-[calc(100vh-3.5rem)] overflow-y-auto p-4 space-y-4">
             <div className="rounded-xl bg-[#15151C] border border-white/[0.08] p-3.5 space-y-2.5">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
                 <span className="text-xs font-semibold text-[#F4F4F6] inline-flex items-center gap-1.5">
-                  <Wand2 className="w-3.5 h-3.5 text-[#E59A3C]" /> AI Microdrama Auto-Draft
+                  <Wand2 className="w-3.5 h-3.5 text-[#E59A3C]" /> Auto-Draft Director
                 </span>
-                <select
-                  value={aiDurationSec}
-                  onChange={(e) => setAiDurationSec(Number(e.target.value))}
-                  className="bg-[#0E0E13] border border-white/[0.1] rounded px-2 py-0.5 text-[11px] text-[#D4D4DC]"
-                >
-                  <option value={30}>30s Drama</option>
-                  <option value={45}>45s Drama</option>
-                  <option value={60}>60s Drama</option>
-                </select>
+                <div className="flex items-center gap-1.5">
+                  <select
+                    value={aiNumScenes}
+                    onChange={(e) => setAiNumScenes(Number(e.target.value))}
+                    aria-label="Number of scenes"
+                    className="bg-[#0E0E13] border border-white/[0.1] rounded px-2 py-0.5 text-[11px] text-[#D4D4DC]"
+                  >
+                    {[3, 4, 5, 6, 8, 10, 12].map((n) => (
+                      <option key={n} value={n}>{n} Scenes</option>
+                    ))}
+                  </select>
+                  <select
+                    value={aiDurationSec}
+                    onChange={(e) => setAiDurationSec(Number(e.target.value))}
+                    aria-label="Total duration"
+                    className="bg-[#0E0E13] border border-white/[0.1] rounded px-2 py-0.5 text-[11px] text-[#D4D4DC]"
+                  >
+                    <option value={30}>30s</option>
+                    <option value={45}>45s</option>
+                    <option value={60}>60s</option>
+                    <option value={90}>90s</option>
+                    <option value={120}>2 min</option>
+                    <option value={180}>3 min</option>
+                    <option value={300}>5 min</option>
+                  </select>
+                </div>
               </div>
               <div className="flex gap-2">
                 <input
@@ -1123,7 +1194,7 @@ export default function App() {
                   className="h-9 px-3 rounded-lg bg-[#E59A3C] hover:bg-[#EEAA54] text-[#0B0B0E] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 disabled:opacity-50"
                 >
                   {isDraftingScript ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
-                  <span>Draft</span>
+                  <span>{isDraftingScript ? (draftProgressText || 'Drafting…') : 'Auto-Draft'}</span>
                 </button>
               </div>
               <textarea
@@ -1187,7 +1258,22 @@ export default function App() {
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-mono font-semibold text-[#E59A3C]">SCENE {idx + 1}</span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-[11px] font-mono font-semibold text-[#E59A3C]">SCENE {idx + 1}</span>
+                        <input
+                          type="number"
+                          min={2}
+                          max={30}
+                          step={0.5}
+                          value={sc.duration_sec ?? ''}
+                          onClick={(e) => e.stopPropagation()}
+                          onChange={(e) => updateScene(idx, { duration_sec: e.target.value ? Number(e.target.value) : undefined })}
+                          placeholder="auto"
+                          title="Scene duration (seconds)"
+                          className="w-14 h-5 px-1.5 rounded bg-[#0D0D12] border border-white/[0.1] text-[10px] font-mono text-[#A1A1AE]"
+                        />
+                        <span className="text-[10px] text-[#7F7F8D]">sec</span>
+                      </div>
                       <div className="flex items-center gap-1">
                         <button
                           type="button"

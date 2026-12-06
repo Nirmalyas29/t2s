@@ -243,6 +243,8 @@ export async function fetchJobStatus(
     sfx_used?: unknown;
     draft_id?: unknown;
     scenes?: unknown;
+    script_text?: unknown;
+    eta_seconds?: unknown;
   };
   const status: JobStatusValue =
     parsed.status && VALID_STATUSES.has(parsed.status) ? parsed.status : 'processing';
@@ -260,6 +262,8 @@ export async function fetchJobStatus(
       : undefined,
     draftId: typeof parsed.draft_id === 'string' ? parsed.draft_id : undefined,
     scenes: Array.isArray(parsed.scenes) ? (parsed.scenes as StoryboardScene[]) : undefined,
+    scriptText: typeof parsed.script_text === 'string' ? parsed.script_text : undefined,
+    etaSeconds: typeof parsed.eta_seconds === 'number' && Number.isFinite(parsed.eta_seconds) ? parsed.eta_seconds : undefined,
   };
 }
 
@@ -463,6 +467,7 @@ export async function renderStoryboardJob(
     captionStyle: string;
     soundtrackCues?: SoundtrackCue[];
     quotesOnlySrt?: boolean;
+    enableLipsync?: boolean;
     passcode: string;
   }
 ): Promise<CreateJobResponse> {
@@ -486,6 +491,9 @@ export async function renderStoryboardJob(
   }
   if (params.quotesOnlySrt !== undefined) {
     formData.append('quotes_only_srt', String(params.quotesOnlySrt));
+  }
+  if (params.enableLipsync !== undefined) {
+    formData.append('enable_lipsync', String(params.enableLipsync));
   }
 
   let res: Response;
@@ -529,4 +537,47 @@ export function extractQuotedDialogues(text: string): string {
     if (cleaned) matches.push(cleaned);
   }
   return matches.join(' ');
+}
+
+export async function autoDraftScenes(
+  apiBaseUrl: string,
+  params: {
+    idea: string;
+    numScenes: number;
+    durationSec: number;
+    targetLang: string;
+    reelTone: string;
+    visualStyle: string;
+    aspectRatio: string;
+    enableSfx: boolean;
+    passcode: string;
+  }
+): Promise<{ job_id: string; draft_id: string }> {
+  const base = normalizeApiUrl(apiBaseUrl);
+  let res: Response;
+  try {
+    res = await fetch(`${base}/api/auto-draft-scenes`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-passcode': params.passcode,
+      },
+      body: JSON.stringify({
+        idea: params.idea,
+        num_scenes: params.numScenes,
+        duration_sec: params.durationSec,
+        target_lang: params.targetLang,
+        reel_tone: params.reelTone,
+        visual_style: params.visualStyle,
+        aspect_ratio: params.aspectRatio,
+        enable_sfx: params.enableSfx,
+      }),
+    });
+  } catch {
+    throw new StudioApiError(buildUnreachableMessage(base), { isNetworkError: true });
+  }
+  if (!res.ok) {
+    throw new StudioApiError(await extractErrorMessage(res), { status: res.status });
+  }
+  return (await res.json()) as { job_id: string; draft_id: string };
 }

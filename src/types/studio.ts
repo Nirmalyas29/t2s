@@ -49,6 +49,9 @@ export interface StoryboardScene {
   emotion?: string;
   intensity?: number;
   pitch_st?: number;
+  duration_sec?: number;
+  character?: string;
+  eq_filter?: string;
 }
 
 export interface SoundtrackCue {
@@ -118,6 +121,8 @@ export interface JobStatusResponse {
   sfxUsed?: string[];
   draftId?: string;
   scenes?: StoryboardScene[];
+  scriptText?: string;
+  etaSeconds?: number;
 }
 
 export interface ActiveJobMeta {
