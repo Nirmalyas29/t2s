@@ -134,6 +134,7 @@ export const CAPTION_STYLES: readonly { value: CaptionStyle; label: string }[] =
 
 export const BGM_PRESETS: readonly { id: string; label: string; mood: string }[] = [
   { id: 'upbeat_comedy', label: 'Upbeat Comedy', mood: 'Playful, bouncy rhythm' },
+  { id: 'suspense_drama', label: 'Suspense Microdrama', mood: 'Tense cinematic pulse for twists' },
   { id: 'warm_story', label: 'Warm Storytelling', mood: 'Gentle, cozy acoustic pad' },
   { id: 'inspiring_rise', label: 'Inspiring Rise', mood: 'Uplifting motivational swell' },
   { id: 'lofi_chill', label: 'Lo-Fi Chill', mood: 'Smooth, relaxed lo-fi hum' },
@@ -146,6 +147,7 @@ export const SFX_OPTIONS: readonly { value: string; label: string }[] = [
   { value: 'what_meme', label: 'What?! (Meme Twist)' },
   { value: 'ki_kore', label: 'Ki Kore?! (Blunder)' },
   { value: 'yeah_boy', label: 'Yeah Boy (Win / Hype)' },
+  { value: 'outro_laugh_adult', label: 'Outro Laugh (Meme)' },
   { value: 'vine_boom', label: 'Vine Boom' },
   { value: 'rimshot', label: 'Rimshot (Punchline)' },
   { value: 'shock', label: 'Shock' },
@@ -153,4 +155,25 @@ export const SFX_OPTIONS: readonly { value: string; label: string }[] = [
   { value: 'applause', label: 'Applause' },
   { value: 'wow', label: 'Wow' },
   { value: 'pop', label: 'Pop' },
+] as const;
+
+export const EMOTION_OPTIONS: readonly { value: string; label: string }[] = [
+  { value: 'neutral', label: 'Neutral' },
+  { value: 'happy', label: 'Happy' },
+  { value: 'excited', label: 'Excited' },
+  { value: 'angry', label: 'Angry' },
+  { value: 'sad', label: 'Sad' },
+  { value: 'surprised', label: 'Surprised' },
+  { value: 'sarcastic', label: 'Sarcastic' },
+  { value: 'scared', label: 'Scared' },
+  { value: 'whisper', label: 'Whisper' },
+  { value: 'laughing', label: 'Laughing' },
+  { value: 'confused', label: 'Confused' },
+  { value: 'proud', label: 'Proud' },
+] as const;
+
+export const INTENSITY_OPTIONS: readonly { value: number; label: string }[] = [
+  { value: 1, label: 'Subtle' },
+  { value: 2, label: 'Normal' },
+  { value: 3, label: 'Strong' },
 ] as const;

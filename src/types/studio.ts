@@ -45,6 +45,19 @@ export interface StoryboardScene {
   visual_prompt: string;
   image_file: string;
   image_url: string;
+  speaker?: 'A' | 'B';
+  emotion?: string;
+  intensity?: number;
+  pitch_st?: number;
+}
+
+export interface SoundtrackCue {
+  id: string;
+  start: string;
+  end: string;
+  track: string;
+  kind: 'bgm' | 'sfx';
+  volume_db: number;
 }
 
 export interface SavedProject {
@@ -54,6 +67,7 @@ export interface SavedProject {
   draftId: string;
   scriptText: string;
   scenes: StoryboardScene[];
+  soundtrackCues?: SoundtrackCue[];
   targetLang: string;
   voice: string;
   reelTone: ReelTone;
@@ -68,7 +82,8 @@ export interface SavedProject {
 export interface CreateJobPayload {
   book?: File | null;
   scriptText?: string;
-  bgm: File;
+  bgm?: File | null;
+  bgmPreset?: string;
   sourceLang: string;
   targetLang: string;
   voice: string;
@@ -82,11 +97,14 @@ export interface CreateJobPayload {
   burnSubtitles?: boolean;
   aspectRatio?: AspectRatio;
   captionStyle?: CaptionStyle;
+  soundtrackCues?: SoundtrackCue[];
+  quotesOnlySrt?: boolean;
   passcode: string;
 }
 
 export interface CreateJobResponse {
   job_id: string;
+  draft_id?: string;
 }
 
 export interface JobStatusResponse {
@@ -95,7 +113,11 @@ export interface JobStatusResponse {
   total: number;
   error?: string;
   hasSrt?: boolean;
+  hasAudio?: boolean;
+  hasVoice?: boolean;
   sfxUsed?: string[];
+  draftId?: string;
+  scenes?: StoryboardScene[];
 }
 
 export interface ActiveJobMeta {

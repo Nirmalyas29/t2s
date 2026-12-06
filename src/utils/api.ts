@@ -4,6 +4,7 @@ import type {
   JobStatusResponse,
   JobStatusValue,
   OutputFormat,
+  SoundtrackCue,
   StoryboardScene,
 } from '../types/studio';
 
@@ -117,7 +118,12 @@ export async function createAudioStoryJob(
   if (payload.scriptText && payload.scriptText.trim()) {
     formData.append('script_text', payload.scriptText.trim());
   }
-  formData.append('bgm', payload.bgm);
+  if (payload.bgm) {
+    formData.append('bgm', payload.bgm);
+  }
+  if (payload.bgmPreset) {
+    formData.append('bgm_preset', payload.bgmPreset);
+  }
   formData.append('source_lang', payload.sourceLang);
   formData.append('target_lang', payload.targetLang);
   formData.append('voice', payload.voice);
@@ -131,6 +137,12 @@ export async function createAudioStoryJob(
   if (payload.burnSubtitles !== undefined) formData.append('burn_subtitles', String(payload.burnSubtitles));
   if (payload.aspectRatio) formData.append('aspect_ratio', payload.aspectRatio);
   if (payload.captionStyle) formData.append('caption_style', payload.captionStyle);
+  if (payload.soundtrackCues && payload.soundtrackCues.length > 0) {
+    formData.append('soundtrack_cues_json', JSON.stringify(payload.soundtrackCues));
+  }
+  if (payload.quotesOnlySrt !== undefined) {
+    formData.append('quotes_only_srt', String(payload.quotesOnlySrt));
+  }
 
   let response: Response;
   try {
@@ -224,7 +236,14 @@ export async function fetchJobStatus(
     });
   }
 
-  const parsed = data as Partial<JobStatusResponse> & { has_srt?: unknown; sfx_used?: unknown };
+  const parsed = data as Partial<JobStatusResponse> & {
+    has_srt?: unknown;
+    has_audio?: unknown;
+    has_voice?: unknown;
+    sfx_used?: unknown;
+    draft_id?: unknown;
+    scenes?: unknown;
+  };
   const status: JobStatusValue =
     parsed.status && VALID_STATUSES.has(parsed.status) ? parsed.status : 'processing';
 
@@ -234,9 +253,13 @@ export async function fetchJobStatus(
     total: typeof parsed.total === 'number' && Number.isFinite(parsed.total) ? parsed.total : 0,
     error: typeof parsed.error === 'string' ? parsed.error : undefined,
     hasSrt: parsed.has_srt === true,
+    hasAudio: parsed.has_audio === true,
+    hasVoice: parsed.has_voice === true,
     sfxUsed: Array.isArray(parsed.sfx_used)
       ? parsed.sfx_used.filter((c): c is string => typeof c === 'string')
       : undefined,
+    draftId: typeof parsed.draft_id === 'string' ? parsed.draft_id : undefined,
+    scenes: Array.isArray(parsed.scenes) ? (parsed.scenes as StoryboardScene[]) : undefined,
   };
 }
 
@@ -370,7 +393,7 @@ export async function draftStoryboard(
     preview: boolean;
     passcode: string;
   }
-): Promise<{ draft_id: string; scenes: StoryboardScene[] }> {
+): Promise<{ job_id: string; draft_id: string }> {
   const base = normalizeApiUrl(apiBaseUrl);
   let res: Response;
   try {
@@ -398,7 +421,7 @@ export async function draftStoryboard(
   if (!res.ok) {
     throw new StudioApiError(await extractErrorMessage(res), { status: res.status });
   }
-  return (await res.json()) as { draft_id: string; scenes: StoryboardScene[] };
+  return (await res.json()) as { job_id: string; draft_id: string };
 }
 
 export async function regenerateSceneVisual(
@@ -438,6 +461,8 @@ export async function renderStoryboardJob(
     burnSubtitles: boolean;
     aspectRatio: string;
     captionStyle: string;
+    soundtrackCues?: SoundtrackCue[];
+    quotesOnlySrt?: boolean;
     passcode: string;
   }
 ): Promise<CreateJobResponse> {
@@ -456,6 +481,12 @@ export async function renderStoryboardJob(
   formData.append('burn_subtitles', String(params.burnSubtitles));
   formData.append('aspect_ratio', params.aspectRatio);
   formData.append('caption_style', params.captionStyle);
+  if (params.soundtrackCues && params.soundtrackCues.length > 0) {
+    formData.append('soundtrack_cues_json', JSON.stringify(params.soundtrackCues));
+  }
+  if (params.quotesOnlySrt !== undefined) {
+    formData.append('quotes_only_srt', String(params.quotesOnlySrt));
+  }
 
   let res: Response;
   try {
@@ -471,4 +502,31 @@ export async function renderStoryboardJob(
     throw new StudioApiError(await extractErrorMessage(res), { status: res.status });
   }
   return (await res.json()) as CreateJobResponse;
+}
+
+export function getMixedAudioDownloadUrl(apiBaseUrl: string, jobId: string): string {
+  const base = normalizeApiUrl(apiBaseUrl);
+  return `${base}/api/download-audio/${encodeURIComponent(jobId)}`;
+}
+
+export function getVoiceDownloadUrl(apiBaseUrl: string, jobId: string): string {
+  const base = normalizeApiUrl(apiBaseUrl);
+  return `${base}/api/download-voice/${encodeURIComponent(jobId)}`;
+}
+
+export function getSfxPreviewUrl(apiBaseUrl: string, cue: string): string {
+  const base = normalizeApiUrl(apiBaseUrl);
+  return `${base}/api/sfx-preview/${encodeURIComponent(cue)}`;
+}
+
+export function extractQuotedDialogues(text: string): string {
+  if (!text) return '';
+  const matches: string[] = [];
+  const regex = /["“]([^"”]+)["”]/g;
+  let m: RegExpExecArray | null;
+  while ((m = regex.exec(text)) !== null) {
+    const cleaned = m[1].trim();
+    if (cleaned) matches.push(cleaned);
+  }
+  return matches.join(' ');
 }
