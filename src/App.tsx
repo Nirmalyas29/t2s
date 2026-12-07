@@ -185,7 +185,7 @@ export default function App() {
   const [bgmPreset, setBgmPreset] = useState<string>('suspense_drama');
   const [customBgmFile, setCustomBgmFile] = useState<File | null>(null);
   const [bgmDb, setBgmDb] = useState<number>(DEFAULT_BGM_DB);
-  const [previewLimit, setPreviewLimit] = useState<boolean>(true);
+  const [previewLimit, setPreviewLimit] = useState<boolean>(false);
 
   // Timestamped Inbuilt Soundtracks & SFX Timeline
   const [soundtrackCues, setSoundtrackCues] = useState<SoundtrackCue[]>([]);
@@ -412,6 +412,15 @@ export default function App() {
             setDraftProgressText(`Generating scene ${st.current} / ${st.total}…`);
           }
           if (st.status === 'completed') {
+            const expectedCount = aiNumScenes === null
+              ? undefined
+              : Math.max(2, Math.min(15, Math.floor(aiNumScenes)));
+            const actualCount = st.scenes?.length ?? 0;
+            if (expectedCount !== undefined && actualCount !== expectedCount) {
+              throw new Error(
+                `You requested ${expectedCount} scenes, but the backend returned ${actualCount}. Redeploy the latest backend main.py on Render and try again.`
+              );
+            }
             done = true;
             const plannedCount = st.plannedSceneCount ?? st.scenes?.length ?? st.total;
             const plannedSeconds = st.targetDurationSec;
