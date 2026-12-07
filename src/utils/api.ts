@@ -10,7 +10,7 @@ import type {
 } from '../types/studio';
 
 const API_URL_STORAGE_KEY = 'indic_audiostory_api_url';
-const DEFAULT_API_URL = 'https://txttosph.onrender.com';
+const DEFAULT_API_URL = 'https://txttosph-1.onrender.com';
 
 export class StudioApiError extends Error {
   readonly status?: number;
