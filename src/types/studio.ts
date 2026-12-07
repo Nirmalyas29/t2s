@@ -2,6 +2,8 @@ export type ProcessingMode = 'already_translated' | 'translate';
 
 export type OutputFormat = 'audio' | 'video';
 
+export type VideoEngine = 'ffmpeg' | 'gemini_omni';
+
 export type AspectRatio = '9:16' | '16:9' | '1:1';
 
 export type CaptionStyle = 'yellow_pop' | 'white_box' | 'neon_cyan' | 'minimal_clean';
@@ -80,6 +82,7 @@ export interface SavedProject {
   outputFormat: OutputFormat;
   bgmPreset: string;
   bgmDb: number;
+  videoEngine?: VideoEngine;
 }
 
 export interface CreateJobPayload {
@@ -102,6 +105,7 @@ export interface CreateJobPayload {
   captionStyle?: CaptionStyle;
   soundtrackCues?: SoundtrackCue[];
   quotesOnlySrt?: boolean;
+  videoEngine?: VideoEngine;
   passcode: string;
 }
 
@@ -123,6 +127,7 @@ export interface JobStatusResponse {
   scenes?: StoryboardScene[];
   scriptText?: string;
   etaSeconds?: number;
+  videoWarnings?: string[];
 }
 
 export interface ActiveJobMeta {

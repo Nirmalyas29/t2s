@@ -4,6 +4,7 @@ import type {
   JobStatusResponse,
   JobStatusValue,
   OutputFormat,
+  VideoEngine,
   SoundtrackCue,
   StoryboardScene,
 } from '../types/studio';
@@ -143,6 +144,7 @@ export async function createAudioStoryJob(
   if (payload.quotesOnlySrt !== undefined) {
     formData.append('quotes_only_srt', String(payload.quotesOnlySrt));
   }
+  if (payload.videoEngine) formData.append('video_engine', payload.videoEngine);
 
   let response: Response;
   try {
@@ -245,6 +247,7 @@ export async function fetchJobStatus(
     scenes?: unknown;
     script_text?: unknown;
     eta_seconds?: unknown;
+    video_warnings?: unknown;
   };
   const status: JobStatusValue =
     parsed.status && VALID_STATUSES.has(parsed.status) ? parsed.status : 'processing';
@@ -264,6 +267,9 @@ export async function fetchJobStatus(
     scenes: Array.isArray(parsed.scenes) ? (parsed.scenes as StoryboardScene[]) : undefined,
     scriptText: typeof parsed.script_text === 'string' ? parsed.script_text : undefined,
     etaSeconds: typeof parsed.eta_seconds === 'number' && Number.isFinite(parsed.eta_seconds) ? parsed.eta_seconds : undefined,
+    videoWarnings: Array.isArray(parsed.video_warnings)
+      ? parsed.video_warnings.filter((warning): warning is string => typeof warning === 'string')
+      : undefined,
   };
 }
 
@@ -468,6 +474,7 @@ export async function renderStoryboardJob(
     soundtrackCues?: SoundtrackCue[];
     quotesOnlySrt?: boolean;
     enableLipsync?: boolean;
+    videoEngine?: VideoEngine;
     passcode: string;
   }
 ): Promise<CreateJobResponse> {
@@ -495,6 +502,7 @@ export async function renderStoryboardJob(
   if (params.enableLipsync !== undefined) {
     formData.append('enable_lipsync', String(params.enableLipsync));
   }
+  if (params.videoEngine) formData.append('video_engine', params.videoEngine);
 
   let res: Response;
   try {

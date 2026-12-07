@@ -65,6 +65,7 @@ import type {
   SoundtrackCue,
   StoryboardScene,
   VisualStyle,
+  VideoEngine,
 } from './types/studio';
 import {
   StudioApiError,
@@ -203,6 +204,7 @@ export default function App() {
   const [classicBookFile, setClassicBookFile] = useState<File | null>(null);
   const [classicText, setClassicText] = useState<string>('');
   const [classicFormat, setClassicFormat] = useState<OutputFormat>('video');
+  const [videoEngine, setVideoEngine] = useState<VideoEngine>('ffmpeg');
 
   // Async action states
   const [isDraftingScript, setIsDraftingScript] = useState<boolean>(false);
@@ -324,6 +326,7 @@ export default function App() {
       outputFormat,
       bgmPreset,
       bgmDb,
+      videoEngine,
     };
     const next = [entry, ...projects.filter((p) => p.id !== projectId)];
     setProjects(next);
@@ -349,6 +352,7 @@ export default function App() {
     setOutputFormat(proj.outputFormat);
     setBgmPreset(proj.bgmPreset);
     setBgmDb(proj.bgmDb);
+    setVideoEngine(proj.videoEngine ?? 'ffmpeg');
     setShowProjectsMenu(false);
   };
 
@@ -582,6 +586,7 @@ export default function App() {
         soundtrackCues,
         quotesOnlySrt,
         enableLipsync,
+        videoEngine,
         passcode,
       });
       setJobStatus({ status: 'queued', current: 0, total: scenes.length });
@@ -646,6 +651,7 @@ export default function App() {
         captionStyle,
         soundtrackCues,
         quotesOnlySrt,
+        videoEngine,
         passcode,
       });
       setJobStatus({ status: 'queued', current: 0, total: 0 });
@@ -818,6 +824,9 @@ export default function App() {
         </button>
       </div>
       {exportError && <p className="text-xs text-[#FCA5A5]">{exportError}</p>}
+      {jobStatus?.videoWarnings?.map((warning, index) => (
+        <p key={`${index}-${warning}`} className="text-xs text-amber-200">{warning}</p>
+      ))}
       {isRenderRunning && (
         <div className="h-2 w-full rounded-full bg-white/[0.08] overflow-hidden">
           <div className="h-full bg-[#E59A3C] animate-pulse w-2/3 rounded-full" />
@@ -1612,6 +1621,27 @@ export default function App() {
               </select>
             </div>
 
+            <div className="space-y-2 border-t border-white/[0.07] pt-4">
+              <label className="block text-xs font-semibold text-[#D4D4DC]" htmlFor="microdrama-video-engine">
+                Video Renderer
+              </label>
+              <select
+                id="microdrama-video-engine"
+                value={videoEngine}
+                onChange={(e) => setVideoEngine(e.target.value as VideoEngine)}
+                disabled={isRenderRunning}
+                className="w-full h-9 px-2.5 rounded-lg bg-[#15151C] border border-white/[0.08] text-xs text-[#F4F4F6] disabled:opacity-50"
+              >
+                <option value="ffmpeg">FFmpeg motion (included)</option>
+                <option value="gemini_omni">Gemini Omni AI video (paid)</option>
+              </select>
+              {videoEngine === 'gemini_omni' && (
+                <p className="text-[10px] leading-relaxed text-[#A1A1AE]">
+                  Requires paid Gemini video access; generates one 6-second clip per scene. Failed scenes fall back to FFmpeg motion.
+                </p>
+              )}
+            </div>
+
             {/* Timestamped Soundtracks & SFX */}
             {soundtrackTimelinePanel}
 
@@ -1856,6 +1886,29 @@ export default function App() {
                   <Film className="w-4 h-4 text-[#E59A3C]" /> Picture + Voice (.mp4)
                 </button>
               </div>
+
+              {classicFormat === 'video' && (
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium text-[#D4D4DC]" htmlFor="classic-video-engine">
+                    Video Renderer
+                  </label>
+                  <select
+                    id="classic-video-engine"
+                    value={videoEngine}
+                    onChange={(e) => setVideoEngine(e.target.value as VideoEngine)}
+                    disabled={isRenderRunning}
+                    className="w-full h-9 px-3 rounded-lg bg-[#18181F] border border-white/[0.1] text-xs text-[#F4F4F6] disabled:opacity-50"
+                  >
+                    <option value="ffmpeg">FFmpeg motion (included)</option>
+                    <option value="gemini_omni">Gemini Omni AI video (paid)</option>
+                  </select>
+                  {videoEngine === 'gemini_omni' && (
+                    <p className="text-[10px] leading-relaxed text-[#8E8E9B]">
+                      Requires paid Gemini video access; one 6-second clip per scene. Failures use FFmpeg motion.
+                    </p>
+                  )}
+                </div>
+              )}
 
               <button
                 type="submit"
