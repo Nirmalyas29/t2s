@@ -1022,8 +1022,8 @@ export default function App() {
       <audio ref={audioPreviewRef} onEnded={() => setPlayingTrackId(null)} className="hidden" />
 
       {/* TOP STUDIO BAR */}
-      <header className="h-14 border-b border-white/[0.08] bg-[#111116] px-4 flex items-center justify-between gap-3 sticky top-0 z-30">
-        <div className="flex items-center gap-3 min-w-0">
+      <header className="min-h-14 h-auto border-b border-white/[0.08] bg-[#111116] px-3 sm:px-4 py-2 lg:h-14 lg:py-0 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2 lg:gap-3 sticky top-0 z-30">
+        <div className="flex w-full lg:w-auto flex-wrap lg:flex-nowrap items-center gap-2 lg:gap-3 min-w-0">
           <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#F6BE6E] to-[#E59A3C] flex items-center justify-center shrink-0">
             <AudioWaveform className="w-4 h-4 text-[#0B0B0E]" />
           </div>
@@ -1032,32 +1032,36 @@ export default function App() {
             value={projectTitle}
             onChange={(e) => setProjectTitle(e.target.value)}
             aria-label="Project title"
-            className="bg-transparent text-sm font-semibold text-[#F4F4F6] focus:outline-none focus:bg-white/[0.05] px-2 py-1 rounded-md w-36 sm:w-48 truncate"
+            className="bg-transparent text-sm font-semibold text-[#F4F4F6] focus:outline-none focus:bg-white/[0.05] px-2 py-1 rounded-md w-28 sm:w-36 lg:w-48 truncate"
           />
 
           {/* Workspace Mode Switcher: Microdrama Studio vs Classic Book/TTS */}
-          <div className="inline-flex p-0.5 rounded-lg bg-[#0B0B0E] border border-white/[0.1]">
+          <div className="inline-flex w-full lg:w-auto p-0.5 rounded-lg bg-[#0B0B0E] border border-white/[0.1]">
             <button
               type="button"
               onClick={() => setWorkspaceMode('microdrama')}
-              className={`h-7 px-2.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 ${
+              className={`flex-1 lg:flex-none h-8 lg:h-7 px-2 lg:px-2.5 rounded-md text-[11px] lg:text-xs font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap ${
                 workspaceMode === 'microdrama' ? 'bg-[#E59A3C] text-[#0B0B0E]' : 'text-[#A1A1AE] hover:text-white'
               }`}
             >
-              <Film className="w-3.5 h-3.5" /> Microdrama Studio
+              <Film className="w-3.5 h-3.5" />
+              <span className="sm:hidden">Studio</span>
+              <span className="hidden sm:inline">Microdrama Studio</span>
             </button>
             <button
               type="button"
               onClick={() => setWorkspaceMode('classic')}
-              className={`h-7 px-2.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 ${
+              className={`flex-1 lg:flex-none h-8 lg:h-7 px-2 lg:px-2.5 rounded-md text-[11px] lg:text-xs font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap ${
                 workspaceMode === 'classic' ? 'bg-[#E59A3C] text-[#0B0B0E]' : 'text-[#A1A1AE] hover:text-white'
               }`}
             >
-              <BookOpen className="w-3.5 h-3.5" /> Classic Book / TTS
+              <BookOpen className="w-3.5 h-3.5" />
+              <span className="sm:hidden">Classic</span>
+              <span className="hidden sm:inline">Classic Book / TTS</span>
             </button>
           </div>
 
-          <div className="relative hidden md:block">
+          <div className="relative hidden xl:block">
             <button
               type="button"
               onClick={() => setShowProjectsMenu((v) => !v)}
@@ -1097,7 +1101,7 @@ export default function App() {
         </div>
 
         {/* Right Actions */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex w-full lg:w-auto items-center justify-between lg:justify-end gap-2 shrink-0">
           {workspaceMode === 'microdrama' && (
             <div className="hidden xl:inline-flex p-0.5 rounded-lg bg-[#0B0B0E] border border-white/[0.08]">
               {ASPECT_RATIOS.map((ar) => (
@@ -1117,6 +1121,7 @@ export default function App() {
           <button
             type="button"
             onClick={() => setIsServerSettingsOpen((v) => !v)}
+            aria-label="Server settings"
             className="h-8 px-2.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-xs text-[#C9C9D3] inline-flex items-center gap-1.5"
           >
             <Settings2 className="w-3.5 h-3.5 text-[#E59A3C]" />
@@ -1127,17 +1132,18 @@ export default function App() {
               type="button"
               onClick={handleExportMicrodrama}
               disabled={isRenderRunning}
-              className="h-8 px-4 rounded-lg bg-[#E59A3C] hover:bg-[#EEAA54] text-[#0B0B0E] text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
+              className="flex-1 lg:flex-none h-8 px-3 sm:px-4 rounded-lg bg-[#E59A3C] hover:bg-[#EEAA54] text-[#0B0B0E] text-xs font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
             >
               {isRenderRunning ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
-              <span>{isRenderRunning ? 'Rendering…' : `Export Animatic + Voice`}</span>
+              <span className="sm:hidden">{isRenderRunning ? 'Rendering…' : 'Export'}</span>
+              <span className="hidden sm:inline">{isRenderRunning ? 'Rendering…' : 'Export Animatic + Voice'}</span>
             </button>
           )}
         </div>
       </header>
 
       {isServerSettingsOpen && (
-        <div className="px-4 py-3 border-b border-white/[0.08] bg-[#0F0F14]">
+        <div className="px-3 sm:px-4 py-3 border-b border-white/[0.08] bg-[#0F0F14]">
           <ServerSettingsBar
             apiUrl={apiUrl}
             isOverridden={isApiOverridden}
@@ -1169,9 +1175,9 @@ export default function App() {
       {/* MODE 1: MICRODRAMA STUDIO (3-PANE FLIKI-STYLE ANIMATIC WORKSPACE)     */}
       {/* ===================================================================== */}
       {workspaceMode === 'microdrama' ? (
-        <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 min-h-0">
+        <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-0 min-h-0 min-w-0">
           {/* LEFT PANE: AI Idea-to-Script & Scene Cards (4 cols) */}
-          <section className="lg:col-span-4 border-r border-white/[0.08] bg-[#0E0E13] flex flex-col max-h-[calc(100vh-3.5rem)] overflow-y-auto p-4 space-y-4">
+          <section className="min-w-0 lg:col-span-4 lg:border-r border-white/[0.08] bg-[#0E0E13] flex flex-col lg:max-h-[calc(100vh-3.5rem)] lg:overflow-y-auto p-3 sm:p-4 space-y-4">
             <div className="rounded-xl bg-[#15151C] border border-white/[0.08] p-3.5 space-y-2.5">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <span className="text-xs font-semibold text-[#F4F4F6] inline-flex items-center gap-1.5">
@@ -1427,7 +1433,7 @@ export default function App() {
           </section>
 
           {/* CENTER PANE: Live Animatic Canvas + Filmstrip Rail + Render Output (5 cols) */}
-          <section className="lg:col-span-5 bg-[#0B0B0E] flex flex-col justify-between p-5 space-y-4">
+          <section className="min-w-0 lg:col-span-5 bg-[#0B0B0E] flex flex-col justify-between p-3 sm:p-5 space-y-3 sm:space-y-4 lg:max-h-[calc(100vh-3.5rem)] lg:overflow-y-auto">
             {renderOutputBanner}
 
             {/* Live Animatic Preview Canvas */}
@@ -1554,7 +1560,7 @@ export default function App() {
           </section>
 
           {/* RIGHT PANE: Studio Inspector (3 cols) */}
-          <aside className="lg:col-span-3 border-l border-white/[0.08] bg-[#0E0E13] max-h-[calc(100vh-3.5rem)] overflow-y-auto p-4 space-y-5">
+          <aside className="min-w-0 lg:col-span-3 border-t lg:border-t-0 lg:border-l border-white/[0.08] bg-[#0E0E13] lg:max-h-[calc(100vh-3.5rem)] lg:overflow-y-auto p-3 sm:p-4 space-y-5">
             {/* Team Passcode */}
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-[#D4D4DC] inline-flex items-center gap-1.5">
