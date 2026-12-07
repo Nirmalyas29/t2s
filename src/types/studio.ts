@@ -54,6 +54,7 @@ export interface StoryboardScene {
   duration_sec?: number;
   character?: string;
   character_gender?: 'male' | 'female' | 'nonbinary' | 'unknown';
+  auto_timing?: boolean;
   eq_filter?: string;
 }
 
@@ -129,6 +130,8 @@ export interface JobStatusResponse {
   scriptText?: string;
   etaSeconds?: number;
   videoWarnings?: string[];
+  plannedSceneCount?: number;
+  targetDurationSec?: number;
 }
 
 export interface ActiveJobMeta {

@@ -248,6 +248,8 @@ export async function fetchJobStatus(
     script_text?: unknown;
     eta_seconds?: unknown;
     video_warnings?: unknown;
+    planned_scene_count?: unknown;
+    target_duration_sec?: unknown;
   };
   const status: JobStatusValue =
     parsed.status && VALID_STATUSES.has(parsed.status) ? parsed.status : 'processing';
@@ -270,6 +272,8 @@ export async function fetchJobStatus(
     videoWarnings: Array.isArray(parsed.video_warnings)
       ? parsed.video_warnings.filter((warning): warning is string => typeof warning === 'string')
       : undefined,
+    plannedSceneCount: typeof parsed.planned_scene_count === 'number' ? parsed.planned_scene_count : undefined,
+    targetDurationSec: typeof parsed.target_duration_sec === 'number' ? parsed.target_duration_sec : undefined,
   };
 }
 
@@ -551,8 +555,8 @@ export async function autoDraftScenes(
   apiBaseUrl: string,
   params: {
     idea: string;
-    numScenes: number;
-    durationSec: number;
+    numScenes: number | null;
+    durationSec: number | null;
     targetLang: string;
     reelTone: string;
     visualStyle: string;

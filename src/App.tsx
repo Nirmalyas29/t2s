@@ -192,8 +192,8 @@ export default function App() {
 
   // Microdrama Script & Storyboard State
   const [aiIdea, setAiIdea] = useState<string>('');
-  const [aiNumScenes, setAiNumScenes] = useState<number>(5);
-  const [aiDurationSec, setAiDurationSec] = useState<number>(45);
+  const [aiNumScenes, setAiNumScenes] = useState<number | null>(null);
+  const [aiDurationSec, setAiDurationSec] = useState<number | null>(null);
   const [enableLipsync, setEnableLipsync] = useState<boolean>(false);
   const [scriptText, setScriptText] = useState<string>('');
   const [draftId, setDraftId] = useState<string>('local');
@@ -210,6 +210,7 @@ export default function App() {
   const [isDraftingScript, setIsDraftingScript] = useState<boolean>(false);
   const [isBuildingStoryboard, setIsBuildingStoryboard] = useState<boolean>(false);
   const [draftProgressText, setDraftProgressText] = useState<string>('');
+  const [draftPlanSummary, setDraftPlanSummary] = useState<string>('');
   const [isRegeneratingImage, setIsRegeneratingImage] = useState<boolean>(false);
   const [isPreviewingVoice, setIsPreviewingVoice] = useState<boolean>(false);
   const [playingTrackId, setPlayingTrackId] = useState<string | null>(null);
@@ -383,7 +384,8 @@ export default function App() {
     }
     if (!requirePasscode()) return;
     setIsDraftingScript(true);
-    setDraftProgressText(`Drafting ${aiNumScenes} scenes…`);
+    setDraftPlanSummary('');
+    setDraftProgressText(aiNumScenes ? `Drafting ${aiNumScenes} scenes…` : 'Choosing scene count and duration…');
     try {
       const startRes = await autoDraftScenes(apiUrl, {
         idea: aiIdea.trim(),
@@ -411,6 +413,11 @@ export default function App() {
           }
           if (st.status === 'completed') {
             done = true;
+            const plannedCount = st.plannedSceneCount ?? st.scenes?.length ?? st.total;
+            const plannedSeconds = st.targetDurationSec;
+            if (plannedCount > 0 && plannedSeconds) {
+              setDraftPlanSummary(`Auto plan: ${plannedCount} scenes · about ${plannedSeconds}s`);
+            }
             if (st.draftId) setDraftId(st.draftId);
             if (st.scriptText) setScriptText(st.scriptText);
             if (st.scenes && st.scenes.length > 0) {
@@ -1161,33 +1168,45 @@ export default function App() {
                 <span className="text-xs font-semibold text-[#F4F4F6] inline-flex items-center gap-1.5">
                   <Wand2 className="w-3.5 h-3.5 text-[#E59A3C]" /> Auto-Draft Director
                 </span>
-                <div className="flex items-center gap-1.5">
-                  <select
-                    value={aiNumScenes}
-                    onChange={(e) => setAiNumScenes(Number(e.target.value))}
-                    aria-label="Number of scenes"
-                    className="bg-[#0E0E13] border border-white/[0.1] rounded px-2 py-0.5 text-[11px] text-[#D4D4DC]"
-                  >
-                    {[3, 4, 5, 6, 8, 10, 12].map((n) => (
-                      <option key={n} value={n}>{n} Scenes</option>
-                    ))}
-                  </select>
-                  <select
-                    value={aiDurationSec}
-                    onChange={(e) => setAiDurationSec(Number(e.target.value))}
-                    aria-label="Total duration"
-                    className="bg-[#0E0E13] border border-white/[0.1] rounded px-2 py-0.5 text-[11px] text-[#D4D4DC]"
-                  >
-                    <option value={30}>30s</option>
-                    <option value={45}>45s</option>
-                    <option value={60}>60s</option>
-                    <option value={90}>90s</option>
-                    <option value={120}>2 min</option>
-                    <option value={180}>3 min</option>
-                    <option value={300}>5 min</option>
-                  </select>
+                <div className="flex items-center gap-2">
+                  <label className="flex items-center gap-1 text-[10px] text-[#858592]">
+                    Scenes
+                    <input
+                      type="number"
+                      min={2}
+                      max={15}
+                      step={1}
+                      value={aiNumScenes ?? ''}
+                      onChange={(e) => setAiNumScenes(e.target.value ? Number(e.target.value) : null)}
+                      aria-label="Number of scenes"
+                      placeholder="Auto"
+                      title="Scene count (2–15); leave blank for Auto"
+                      className="w-[3.7rem] bg-[#0E0E13] border border-white/[0.1] rounded px-1.5 py-0.5 text-[11px] text-[#D4D4DC] placeholder:text-[#858592]"
+                    />
+                  </label>
+                  <label className="flex items-center gap-1 text-[10px] text-[#858592]">
+                    Sec
+                    <input
+                      type="number"
+                      min={15}
+                      max={300}
+                      step={1}
+                      value={aiDurationSec ?? ''}
+                      onChange={(e) => setAiDurationSec(e.target.value ? Number(e.target.value) : null)}
+                      aria-label="Total duration in seconds"
+                      placeholder="Auto"
+                      title="Reel duration in seconds (15–300); leave blank for Auto"
+                      className="w-[3.7rem] bg-[#0E0E13] border border-white/[0.1] rounded px-1.5 py-0.5 text-[11px] text-[#D4D4DC] placeholder:text-[#858592]"
+                    />
+                  </label>
                 </div>
               </div>
+              <p className="text-[10px] text-[#858592]">
+                Auto plans the missing count or duration from your story. Scene timing follows the generated speech.
+              </p>
+              {draftPlanSummary && (
+                <p className="text-[10px] text-[#E5A74F]">{draftPlanSummary}</p>
+              )}
               <div className="flex gap-2">
                 <input
                   type="text"
@@ -1276,7 +1295,10 @@ export default function App() {
                           step={0.5}
                           value={sc.duration_sec ?? ''}
                           onClick={(e) => e.stopPropagation()}
-                          onChange={(e) => updateScene(idx, { duration_sec: e.target.value ? Number(e.target.value) : undefined })}
+                          onChange={(e) => updateScene(idx, {
+                            duration_sec: e.target.value ? Number(e.target.value) : undefined,
+                            auto_timing: !e.target.value,
+                          })}
                           placeholder="auto"
                           title="Scene duration (seconds)"
                           className="w-14 h-5 px-1.5 rounded bg-[#0D0D12] border border-white/[0.1] text-[10px] font-mono text-[#A1A1AE]"
