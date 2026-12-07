@@ -53,6 +53,7 @@ export interface StoryboardScene {
   pitch_st?: number;
   duration_sec?: number;
   character?: string;
+  character_gender?: 'male' | 'female' | 'nonbinary' | 'unknown';
   eq_filter?: string;
 }
 
