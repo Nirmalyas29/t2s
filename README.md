@@ -1,20 +1,27 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
-</div>
+# AudioStory Studio frontend
 
-# Run and deploy your AI Studio app
+This React/Vite app is the browser UI for the FastAPI service in `../../backend/txttosph-main`.
 
-This contains everything you need to run your app locally.
+## Run locally
 
-View your app in AI Studio: https://ai.studio/apps/70e8dd8f-c584-42fc-99ff-f7ada51780b7
+Prerequisites: Node.js 20.19+ or 22.12+.
 
-## Run Locally
+1. Start the backend first (see `../../README.md`).
+2. Copy `.env.example` to `.env.local` and set `VITE_API_URL=http://localhost:8000`.
+3. Install and start the frontend:
 
-**Prerequisites:**  Node.js
+   ```powershell
+   npm install
+   npm run dev
+   ```
 
+4. Open `http://localhost:3000` and enter the same `TEAM_PASSCODE` configured for the backend.
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+`VITE_API_URL` is compiled into the browser app. It must be a URL reachable by each user's browser, not a private container-only hostname.
+
+## Scripts
+
+- `npm run dev` starts the development server on port 3000.
+- `npm run build` creates the production bundle in `dist/`.
+- `npm run lint` runs the TypeScript compiler without emitting files.
+- `npm run clean` removes generated build files on Windows, macOS, and Linux.
