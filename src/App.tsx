@@ -369,7 +369,7 @@ export default function App() {
 
   const requirePasscode = () => {
     if (!passcode.trim()) {
-      setToastError('Enter your Team Passcode in the right Inspector panel first.');
+      setToastError('Enter your Team Passcode near the top of the screen or in the Inspector.');
       return false;
     }
     return true;
@@ -1162,6 +1162,25 @@ export default function App() {
         </div>
       )}
 
+      {workspaceMode === 'microdrama' && (
+        <div className="lg:hidden px-3 pt-3">
+          <div className="flex items-center gap-3 rounded-lg border border-white/[0.08] bg-[#141418] px-3 py-2">
+            <label htmlFor="mobile-team-passcode" className="shrink-0 text-xs font-semibold text-[#D4D4DC]">
+              Team Passcode
+            </label>
+            <input
+              id="mobile-team-passcode"
+              type="password"
+              autoComplete="current-password"
+              value={passcode}
+              onChange={(e) => setPasscode(e.target.value)}
+              placeholder="Enter passcode"
+              className="min-w-0 flex-1 h-9 px-3 rounded-lg bg-[#0B0B0E] border border-white/[0.1] text-xs text-[#F4F4F6] placeholder:text-[#636370] focus:outline-none focus:border-[#E59A3C]"
+            />
+          </div>
+        </div>
+      )}
+
       {toastError && (
         <div className="mx-4 mt-3 px-4 py-2.5 rounded-lg bg-[#EF4444]/15 border border-[#EF4444]/40 text-xs text-[#FCA5A5] flex items-center justify-between">
           <span>{toastError}</span>
@@ -1217,7 +1236,7 @@ export default function App() {
                 </div>
               </div>
               <p className="text-[10px] text-[#858592]">
-                Auto plans the missing count or duration from your story. Scene timing follows the generated speech.
+                Blank fields auto-fill from your brief (for example, “5 scenes” or “45 sec reel”). Scene timing follows the generated speech.
               </p>
               {draftPlanSummary && (
                 <p className="text-[10px] text-[#E5A74F]">{draftPlanSummary}</p>
@@ -1562,7 +1581,7 @@ export default function App() {
           {/* RIGHT PANE: Studio Inspector (3 cols) */}
           <aside className="min-w-0 lg:col-span-3 border-t lg:border-t-0 lg:border-l border-white/[0.08] bg-[#0E0E13] lg:max-h-[calc(100vh-3.5rem)] lg:overflow-y-auto p-3 sm:p-4 space-y-5">
             {/* Team Passcode */}
-            <div className="space-y-1.5">
+            <div className="hidden lg:block space-y-1.5">
               <label className="text-xs font-semibold text-[#D4D4DC] inline-flex items-center gap-1.5">
                 <Lock className="w-3.5 h-3.5 text-[#E59A3C]" /> Team Passcode
               </label>
